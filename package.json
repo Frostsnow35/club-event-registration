@@ -1,12 +1,12 @@
 {
   "name": "club-event-registration",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "校园社团活动报名与候补管理系统",
   "scripts": {
-    "dev": "npm --prefix backend run dev && npm --prefix frontend run dev",
-    "test": "npm --prefix backend test",
-    "lint": "npm --prefix backend run lint --if-present && npm --prefix frontend run lint --if-present",
-    "seed": "npm --prefix backend run seed"
+    "dev": "node scripts/run-workspace.js backend dev && node scripts/run-workspace.js frontend dev",
+    "test": "node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test",
+    "lint": "node scripts/run-workspace.js backend lint && node scripts/run-workspace.js frontend lint",
+    "seed": "node scripts/run-workspace.js backend seed"
   }
 }
