@@ -1,0 +1,12 @@
+{
+  "name": "club-event-registration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "校园社团活动报名与候补管理系统",
+  "scripts": {
+    "dev": "npm --prefix backend run dev && npm --prefix frontend run dev",
+    "test": "npm --prefix backend test",
+    "lint": "npm --prefix backend run lint --if-present && npm --prefix frontend run lint --if-present",
+    "seed": "npm --prefix backend run seed"
+  }
+}
