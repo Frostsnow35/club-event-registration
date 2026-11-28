@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AI-001 | 2026-11-29 | 项目组 | 仓库基线 | 生成仓库治理与技术文档初稿 | 文档覆盖 README、PRD、系统设计、数据库、API、测试、验收；编号可追溯 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | 本仓库初版 Markdown 文件 | 质量门禁评分、编号一致性检查 | 改写 | 用户追加公开可见性与四组标签约束，初稿据此改写 | b66749d |
 | AI-002 | 2026-11-29 | 项目组 | 仓库配置 | 将 PR 批准人固定为 `@Frostsnow35` | CODEOWNERS 覆盖全仓库；分支保护要求代码所有者批准；文档与配置一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `.github/CODEOWNERS`、分支保护 API 响应、文档变更 | `gh api` 读取保护规则；文档质量门禁复评 | 采纳 | 用户明确指定批准人，配置与文档按此执行 | dbd0bdf |
-| AI-003 | 2026-11-29 | 项目组 | 缺陷修复 | 修复 CI 因子包缺失导致的 ENOENT | 子包不存在时 CI 通过；子包存在但缺脚本时 CI 失败 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | Issue #7、`scripts/run-workspace.js`、根脚本与文档变更 | `npm test`、`npm run lint`、缺脚本探测、CI 重跑 | 改写 | AI 初版方案直接调用 `npm --prefix backend`，未处理文档基线阶段子包缺失；改为分发器后采纳 | — |
+| AI-003 | 2026-11-29 | 项目组 | 缺陷修复 | 修复 CI 因子包缺失导致的 ENOENT | 子包不存在时 CI 通过；子包存在但缺脚本时 CI 失败 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | Issue #7、`scripts/run-workspace.js`、根脚本与文档变更 | `npm test`、`npm run lint`、缺脚本探测、CI run 46172952088 success | 改写 | AI 初版方案直接调用 `npm --prefix backend`，未处理文档基线阶段子包缺失；改为分发器后采纳 | 6378bb6 |
 
 ## 3. AI-001 详情
 
@@ -138,7 +138,7 @@ CI: All jobs have failed
 | 根因分类 | 代码逻辑错误：根脚本假设子包已存在 |
 | 纠正动作 | 新增 `scripts/run-workspace.js`，根脚本经分发器执行 |
 | 复验命令 | `npm test`、`npm run lint`、临时造缺脚本子包后 `npm test` |
-| 复验结果 | 前两者返回 0 并输出 SKIP；缺脚本探测返回 1 |
+| 复验结果 | 前两者返回 0 并输出 SKIP；缺脚本探测返回 1；CI run 46172952088 conclusion=success |
 
 ### 5.3 原始输出
 
