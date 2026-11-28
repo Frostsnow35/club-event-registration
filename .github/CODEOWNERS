@@ -1,0 +1,5 @@
+# 默认所有者：仓库所有者负责最终批准
+* @Frostsnow35
+
+# CODEOWNERS 自身也由仓库所有者持有，防止权限规则被绕过
+/.github/CODEOWNERS @Frostsnow35

@@ -1,4 +1,4 @@
-> 文档版本：v1.0.0
+> 文档版本：v1.0.1
 > 最后更新：2026-11-29
 > 作者 / 责任人：项目组
 > 状态：已基线
@@ -59,6 +59,7 @@ club-event-registration/
 ├── package.json                  # 根工作区脚本
 ├── .github/
 │   ├── ISSUE_TEMPLATE/           # 任务、缺陷模板
+│   ├── CODEOWNERS                # 固定批准人 @Frostsnow35
 │   ├── PULL_REQUEST_TEMPLATE.md  # PR 模板
 │   └── workflows/ci.yml          # 测试门禁
 ├── frontend/                     # Vue 前端，M1 落地
@@ -128,6 +129,7 @@ club-event-registration/
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.1 | 2026-11-29 | 批准人固定为 @Frostsnow35 | 项目组 | — |
 | v1.0.0 | 2026-11-29 | 初稿：仓库基线、技术栈、协作入口 | 项目组 | — |
 
 权限口径：按角色执行最小权限，鉴权由 API 中间件完成。

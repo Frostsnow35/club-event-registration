@@ -10,9 +10,9 @@
 
 | 子目录 | 内容 | 命名规则 |
 |---|---|---|
-| `ai-flow/` | Agent 流程截图 | `AI-001-flow.png` |
-| `ai-output/` | AI 原始输出截图 | `AI-001-output.png` |
-| `ai-fix/` | 失败与纠偏截图 | `AI-001-fix.png` |
+| `ai-flow/` | Agent 流程截图 | `AI-NNN-flow.png` |
+| `ai-output/` | AI 原始输出截图 | `AI-NNN-output.png` |
+| `ai-fix/` | 失败与纠偏截图 | `AI-NNN-fix.png` |
 | `demo-run/` | 现场演示录屏 | `M<编号>-<场景>.mp4` |
 | `test-output/` | 测试命令输出 | `TC-001.txt` |
 
@@ -83,7 +83,7 @@
 | 分支 | main 受保护，功能分支短生命周期 |
 | 提交 |  Conventional Commits，带 ai-ref |
 | Issue | 从模板创建，标签四组齐全 |
-| PR | 关联 Issue，CI 通过且 1 人批准 |
+| PR | 关联 Issue，CI 通过且 `@Frostsnow35` 批准 |
 | 文档 | 代码变更同步更新对应文档 |
 | 版本 | 迭代结束写 CHANGELOG |
 | 评审 | 按 docs/review-checklist.md 执行 |
