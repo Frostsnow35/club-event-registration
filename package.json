@@ -3,6 +3,9 @@
   "version": "1.0.1",
   "private": true,
   "description": "校园社团活动报名与候补管理系统",
+  "workspaces": [
+    "backend"
+  ],
   "scripts": {
     "dev": "node scripts/run-workspace.js backend dev && node scripts/run-workspace.js frontend dev",
     "test": "node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test",
