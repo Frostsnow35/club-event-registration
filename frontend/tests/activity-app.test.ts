@@ -1,0 +1,70 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import ActivityApp from '../src/ActivityApp.vue';
+
+const activities = [
+  {
+    id: 1,
+    clubId: 1,
+    title: '招新说明会',
+    capacity: 10,
+    status: 'PUBLISHED',
+    derivedStatus: 'REGISTRATION_OPEN',
+    registrationStart: '2026-12-01 09:00:00',
+    registrationEnd: '2026-12-05 18:00:00',
+    eventStart: '2026-12-06 14:00:00',
+    location: '教学楼 A301',
+    description: '社团介绍与现场答疑',
+    validCount: 7,
+    waitlistCount: 2,
+  },
+  {
+    id: 2,
+    clubId: 2,
+    title: '摄影外拍',
+    capacity: 8,
+    status: 'CANCELLED',
+    derivedStatus: 'CANCELLED',
+    registrationStart: '2026-12-01 09:00:00',
+    registrationEnd: '2026-12-05 18:00:00',
+    eventStart: '2026-12-07 10:00:00',
+    location: '校园南门',
+    description: '校园风光采风',
+    validCount: 0,
+    waitlistCount: 0,
+  },
+];
+
+describe('activity app', () => {
+  it('loads activities, filters by status, and opens detail', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: activities, total: activities.length }),
+    } as Response);
+    const wrapper = mount(ActivityApp);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('招新说明会');
+    expect(wrapper.text()).toContain('摄影外拍');
+    await wrapper.get('[data-testid="status-filter"]').setValue('REGISTRATION_OPEN');
+    expect(wrapper.text()).toContain('招新说明会');
+    expect(wrapper.text()).not.toContain('摄影外拍');
+    await wrapper.get('[data-testid="activity-1"]').trigger('click');
+    expect(wrapper.text()).toContain('社团介绍与现场答疑');
+    expect(fetchMock).toHaveBeenCalledWith('/api/activities');
+    fetchMock.mockRestore();
+  });
+
+  it('submits the registration entry point and shows the returned status', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (input === '/api/activities') return { ok: true, json: async () => ({ items: [activities[0]], total: 1 }) } as Response;
+      return { ok: true, json: async () => ({ reasonCode: 'WAITLISTED', waitlistSeq: 5 }) } as Response;
+    });
+    const wrapper = mount(ActivityApp);
+    await flushPromises();
+    await wrapper.get('[data-testid="activity-1"]').trigger('click');
+    await wrapper.get('[data-testid="register-button"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('已进入候补');
+  });
+});
