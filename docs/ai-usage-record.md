@@ -17,6 +17,7 @@
 | AI-001 | 2026-11-29 | 项目组 | 仓库基线 | 生成仓库治理与技术文档初稿 | 文档覆盖 README、PRD、系统设计、数据库、API、测试、验收；编号可追溯 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | 本仓库初版 Markdown 文件 | 质量门禁评分、编号一致性检查 | 改写 | 用户追加公开可见性与四组标签约束，初稿据此改写 | b66749d |
 | AI-002 | 2026-11-29 | 项目组 | 仓库配置 | 将 PR 批准人固定为 `@Frostsnow35` | CODEOWNERS 覆盖全仓库；分支保护要求代码所有者批准；文档与配置一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `.github/CODEOWNERS`、分支保护 API 响应、文档变更 | `gh api` 读取保护规则；文档质量门禁复评 | 采纳 | 用户明确指定批准人，配置与文档按此执行 | dbd0bdf |
 | AI-003 | 2026-11-29 | 项目组 | 缺陷修复 | 修复 CI 因子包缺失导致的 ENOENT | 子包不存在时 CI 通过；子包存在但缺脚本时 CI 失败 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | Issue #7、`scripts/run-workspace.js`、根脚本与文档变更 | `npm test`、`npm run lint`、缺脚本探测、CI run 46172952088 success | 改写 | AI 初版方案直接调用 `npm --prefix backend`，未处理文档基线阶段子包缺失；改为分发器后采纳 | 6378bb6 |
+| AI-004 | 2026-11-30 | 项目组 | M1 后端骨架 | 按 Issue #1 建立活动、报名记录、候补查询的 DDL 与 CRUD 接口骨架，明确不实现名额判定与事务决策 | `TBL_ACTIVITY`、`TBL_REGISTRATION`、`TBL_AUDIT_LOG` 字段与数据库设计一致；API 示例与 `08_API接口.md` 对齐；测试与 lint 可执行 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `backend/src/`、`backend/tests/`、接口与设计文档同步 | `npm test`、`npm run lint`、DDL 字段检查、接口测试；本机 better-sqlite3 安装受 Visual Studio C++ 工具缺失阻塞，结果待 CI 复验 | 待定 | 先按人工确认采用 `TBL_REGISTRATION.status = WAITLISTED`，不新增候补表；名额判定与事务逻辑留给后续 Issue | 待提交 |
 
 ## 3. AI-001 详情
 

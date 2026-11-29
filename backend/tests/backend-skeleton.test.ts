@@ -1,0 +1,88 @@
+import Database from 'better-sqlite3';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { initializeDatabase } from '../src/db.js';
+
+function createTestApp() {
+  const database = new Database(':memory:');
+  initializeDatabase(database);
+  database.prepare("INSERT INTO TBL_USER (username, password_hash, role, created_at) VALUES ('admin', 'hash', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
+  database.prepare("INSERT INTO TBL_CLUB (name, admin_user_id, created_at) VALUES ('测试社团', 1, '2026-12-01 09:00:00')").run();
+  return { app: createApp(database), database };
+}
+
+describe('backend skeleton', () => {
+  it('creates the three issue-scope tables with documented columns', () => {
+    const { database } = createTestApp();
+    const tables = database
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('TBL_ACTIVITY', 'TBL_REGISTRATION', 'TBL_AUDIT_LOG') ORDER BY name")
+      .all() as Array<{ name: string }>;
+
+    expect(tables.map(({ name }) => name)).toEqual([
+      'TBL_ACTIVITY',
+      'TBL_AUDIT_LOG',
+      'TBL_REGISTRATION',
+    ]);
+    expect(database.prepare('PRAGMA table_info(TBL_ACTIVITY)').all()).toHaveLength(12);
+    expect(database.prepare('PRAGMA table_info(TBL_REGISTRATION)').all()).toHaveLength(8);
+    expect(database.prepare('PRAGMA table_info(TBL_AUDIT_LOG)').all()).toHaveLength(9);
+  });
+
+  it('supports activity create, list, detail, update and delete endpoints', async () => {
+    const { app } = createTestApp();
+    const payload = {
+      clubId: 1,
+      title: '招新说明会',
+      capacity: 10,
+      registrationStart: '2026-12-01 09:00:00',
+      registrationEnd: '2026-12-05 18:00:00',
+      eventStart: '2026-12-06 14:00:00',
+      location: '教学楼 A301',
+      description: '社团介绍与现场答疑',
+    };
+
+    const created = await request(app).post('/api/activities').send(payload).expect(201);
+    expect(created.body).toMatchObject({ id: 1, title: payload.title, status: 'DRAFT' });
+    await request(app).get('/api/activities').expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ total: 1, items: [{ id: 1, title: payload.title }] });
+    });
+    await request(app).get('/api/activities/1').expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ id: 1, title: payload.title });
+    });
+    await request(app).patch('/api/activities/1').send({ description: '更新说明' }).expect(200);
+    await request(app).delete('/api/activities/1').expect(204);
+    await request(app).get('/api/activities/1').expect(404);
+  });
+
+  it('exposes registration CRUD routes without making a capacity decision', async () => {
+    const { app } = createTestApp();
+    await request(app).post('/api/activities').send({
+      clubId: 1,
+      title: '报名测试活动',
+      capacity: 1,
+      registrationStart: '2026-12-01 09:00:00',
+      registrationEnd: '2026-12-05 18:00:00',
+      eventStart: '2026-12-06 14:00:00',
+      location: '教学楼 A301',
+    }).expect(201);
+    await request(app).post('/api/registrations').send({
+      activityId: 1,
+      userId: 1,
+      status: 'WAITLISTED',
+      waitlistSeq: 1,
+      reasonCode: 'WAITLISTED',
+    }).expect(201).expect(({ body }) => {
+      expect(body).toMatchObject({ activityId: 1, userId: 1, status: 'WAITLISTED', waitlistSeq: 1 });
+    });
+    await request(app).post('/api/activities/1/registrations').send({}).expect(501).expect(({ body }) => {
+      expect(body.error.code).toBe('NOT_IMPLEMENTED');
+    });
+    await request(app).get('/api/registrations/1').expect(200);
+    await request(app).get('/api/activities/1/waitlist').expect(200).expect(({ body }) => {
+      expect(body.items).toHaveLength(1);
+    });
+    await request(app).patch('/api/registrations/1').send({ reasonCode: 'UPDATED' }).expect(200);
+    await request(app).delete('/api/registrations/1').expect(204);
+  });
+});
