@@ -47,7 +47,7 @@
 | 5 门禁 | CI `verify` 通过，由 `@Frostsnow35` 批准 | 分支保护记录 | 不口头批准 |
 | 6 收尾 | 合并后在 Issue 评论追加五行供料摘要，更新 `docs/iteration-digest.md`，关闭 Issue | 报告供料与全组同步同时完成 | 不另开复盘会 |
 
-五行供料摘要字段：交付内容、关键取舍、证据路径、未解决问题、AI 账本编号。示例接口：`POST /api/activities/1/registrations`。
+五行供料摘要字段：交付内容、关键取舍、证据路径、未解决问题、AI 使用记录编号。示例接口：`POST /api/activities/1/registrations`。
 
 ## 5. Issue 粒度评估
 
@@ -71,7 +71,7 @@
 
 ## 7. 追溯
 
-需求到用例的链路见 `docs/需求追溯矩阵.md`，Issue 到证据的链路见 `docs/10_答辩证据索引.md`，AI 调用见 `docs/ai-ledger.md`。
+需求到用例的链路见 `docs/需求追溯矩阵.md`，Issue 到证据的链路见 `docs/10_答辩证据索引.md`，AI 调用见 `docs/ai-usage-record.md`。
 
 ## 变更记录
 

@@ -2,7 +2,7 @@
 > 最后更新：2026-11-29
 > 作者 / 责任人：项目组
 > 状态：已基线
-> 关联文档：docs/01_需求与范围.md、docs/02_系统设计.md、docs/ai-ledger.md
+> 关联文档：docs/01_需求与范围.md、docs/02_系统设计.md、docs/ai-usage-record.md
 
 # 校园社团活动报名与候补管理系统
 
@@ -75,7 +75,7 @@ club-event-registration/
     ├── 08_API接口.md
     ├── 09_验收标准.md
     ├── 10_答辩证据索引.md
-    ├── ai-ledger.md              # AI 交互账本
+    ├── ai-usage-record.md              # AI 使用记录
     ├── review-checklist.md       # 代码审查清单
     ├── team.md                   # 成员与分工登记
     ├── 假设与待确认.md
@@ -93,7 +93,7 @@ club-event-registration/
 | 4 | docs/07_数据库设计.md | 知道表结构、索引与约束 |
 | 5 | docs/08_API接口.md | 知道接口契约与请求响应示例 |
 | 6 | docs/04_测试与安全.md | 知道测什么、怎么测、修复后怎么复验 |
-| 7 | AGENTS.md + docs/ai-ledger.md | 知道 AI 使用边界与证据落点 |
+| 7 | AGENTS.md + docs/ai-usage-record.md | 知道 AI 使用边界与证据落点 |
 | 8 | docs/maintainer-guide.md | 维护者知道认领哪些 Issue、怎么认领与收尾 |
 | 8 | docs/10_答辩证据索引.md | 知道每条评分维度对应哪份证据 |
 
@@ -104,7 +104,7 @@ club-event-registration/
 | Issue | 任务发布、认领、验收 | CONTRIBUTING.md |
 | PR | 代码交付、评审、合并 | CONTRIBUTING.md |
 | AGENTS.md | 约束 AI 生成行为 | 仓库根目录 |
-| docs/ai-ledger.md | 记录提示、输出、核验、拒绝原因 | AGENTS.md |
+| docs/ai-usage-record.md | 记录提示、输出、核验、拒绝原因 | AGENTS.md |
 | docs/review-checklist.md | 统一评审口径 | CONTRIBUTING.md |
 | docs/demo/README.md | 截图拍什么、命名与最小集 | 课程 PDF 第 2 页过程证据要求 |
 
@@ -113,7 +113,7 @@ club-event-registration/
 | 课程维度 | 对应仓库证据 |
 |---|---|
 | 完成度与需求闭环 | docs/01_需求与范围.md、docs/09_验收标准.md、现场演示 |
-| AI 辅助开发方法 | AGENTS.md、docs/03_AI辅助开发过程.md、docs/ai-ledger.md |
+| AI 辅助开发方法 | AGENTS.md、docs/03_AI辅助开发过程.md、docs/ai-usage-record.md |
 | 工程与代码质量 | docs/02_系统设计.md、docs/07_数据库设计.md、docs/review-checklist.md |
 | 测试、安全与验证 | docs/04_测试与安全.md、.github/workflows/ci.yml |
 | 创新与技术难度 | docs/02_系统设计.md 中的并发控制与审计设计 |
