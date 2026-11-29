@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import ActivityApp from '../src/ActivityApp.vue';
+import { validateRegistrationForm } from '../src/validation';
 
 const activities = [
   {
@@ -36,6 +37,11 @@ const activities = [
 ];
 
 describe('activity app', () => {
+  it('requires an explicit registration confirmation before submitting', () => {
+    expect(validateRegistrationForm({ confirmed: false })).toEqual({ confirmed: '请确认报名信息' });
+    expect(validateRegistrationForm({ confirmed: true })).toEqual({});
+  });
+
   it('loads activities, filters by status, and opens detail', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
@@ -63,6 +69,7 @@ describe('activity app', () => {
     const wrapper = mount(ActivityApp);
     await flushPromises();
     await wrapper.get('[data-testid="activity-1"]').trigger('click');
+    await wrapper.get('[data-testid="registration-confirmation"]').setValue(true);
     await wrapper.get('[data-testid="register-button"]').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('已进入候补');

@@ -8,7 +8,7 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "node scripts/run-workspace.js backend dev && node scripts/run-workspace.js frontend dev",
+    "dev": "node scripts/dev.js",
     "test": "node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test",
     "lint": "node scripts/run-workspace.js backend lint && node scripts/run-workspace.js frontend lint",
     "seed": "node scripts/run-workspace.js backend seed"

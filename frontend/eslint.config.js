@@ -14,6 +14,7 @@ export default [
       parser: tsParser,
       globals: {
         fetch: 'readonly',
+        process: 'readonly',
         RequestInfo: 'readonly',
         RequestInit: 'readonly',
         Response: 'readonly',
@@ -40,6 +41,7 @@ export default [
       },
       globals: {
         fetch: 'readonly',
+        process: 'readonly',
         RequestInfo: 'readonly',
         RequestInit: 'readonly',
         Response: 'readonly',

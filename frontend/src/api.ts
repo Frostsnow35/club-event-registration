@@ -35,5 +35,9 @@ export function listActivities(): Promise<ActivityListResponse> {
 }
 
 export function registerForActivity(activityId: number): Promise<RegistrationResult> {
-  return request<RegistrationResult>(`/api/activities/${activityId}/registrations`, { method: 'POST' });
+  return request<RegistrationResult>(`/api/activities/${activityId}/registrations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
 }

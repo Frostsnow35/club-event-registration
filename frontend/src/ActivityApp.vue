@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { listActivities, registerForActivity, type Activity } from './api';
+import { validateRegistrationForm } from './validation';
 
 const activities = ref<Activity[]>([]);
 const loading = ref(true);
@@ -10,6 +11,8 @@ const statusFilter = ref('ALL');
 const clubFilter = ref('ALL');
 const registrationMessage = ref('');
 const registering = ref(false);
+const registrationConfirmed = ref(false);
+const registrationError = ref('');
 
 const clubOptions = computed(() => [...new Set(activities.value.map((activity) => activity.clubId))]);
 const filteredActivities = computed(() => activities.value.filter((activity) => {
@@ -49,6 +52,9 @@ async function loadActivities() {
 
 async function submitRegistration() {
   if (!selectedActivity.value) return;
+  const errors = validateRegistrationForm({ confirmed: registrationConfirmed.value });
+  registrationError.value = errors.confirmed ?? '';
+  if (registrationError.value) return;
   registering.value = true;
   registrationMessage.value = '';
   try {
@@ -63,6 +69,13 @@ async function submitRegistration() {
   } finally {
     registering.value = false;
   }
+}
+
+function selectActivity(activity: Activity) {
+  selectedActivity.value = activity;
+  registrationConfirmed.value = false;
+  registrationError.value = '';
+  registrationMessage.value = '';
 }
 
 onMounted(loadActivities);
@@ -103,7 +116,7 @@ onMounted(loadActivities);
     <p v-else-if="errorMessage" class="error-state" role="alert">{{ errorMessage }}</p>
     <p v-else-if="filteredActivities.length === 0" class="empty-state">没有符合条件的活动</p>
     <section v-else class="activity-grid" aria-label="活动列表">
-      <article v-for="activity in filteredActivities" :key="activity.id" :data-testid="`activity-${activity.id}`" class="activity-card" tabindex="0" @click="selectedActivity = activity">
+      <article v-for="activity in filteredActivities" :key="activity.id" :data-testid="`activity-${activity.id}`" class="activity-card" tabindex="0" @click="selectActivity(activity)">
         <div class="card-topline">
           <span class="status-pill" :class="statusClass(activity)">{{ labelForStatus(activity) }}</span>
           <span class="club-label">社团 {{ activity.clubId }}</span>
@@ -115,7 +128,7 @@ onMounted(loadActivities);
           <div><dt>地点</dt><dd>{{ activity.location }}</dd></div>
           <div><dt>名额</dt><dd>{{ activity.validCount ?? 0 }} / {{ activity.capacity }}</dd></div>
         </dl>
-        <button type="button" class="text-action" @click.stop="selectedActivity = activity">查看详情 <span aria-hidden="true">→</span></button>
+        <button type="button" class="text-action" @click.stop="selectActivity(activity)">查看详情 <span aria-hidden="true">→</span></button>
       </article>
     </section>
 
@@ -132,6 +145,11 @@ onMounted(loadActivities);
           <div><dt>地点</dt><dd>{{ selectedActivity.location }}</dd></div>
           <div><dt>名额状态</dt><dd>{{ selectedActivity.validCount ?? 0 }} / {{ selectedActivity.capacity }}，候补 {{ selectedActivity.waitlistCount ?? 0 }} 人</dd></div>
         </dl>
+        <label class="confirmation-field">
+          <input v-model="registrationConfirmed" data-testid="registration-confirmation" type="checkbox">
+          <span>我已确认活动时间、地点和报名规则</span>
+        </label>
+        <p v-if="registrationError" class="field-error" role="alert">{{ registrationError }}</p>
         <button data-testid="register-button" class="primary-button" type="button" :disabled="registering || selectedActivity.derivedStatus !== 'REGISTRATION_OPEN'" @click="submitRegistration">
           {{ registering ? '提交中...' : '立即报名' }}
         </button>
@@ -170,5 +188,6 @@ h2 { margin: 18px 0 10px; font-size: 22px; line-height: 1.25; }
 .empty-state, .error-state { max-width: 1180px; margin: 48px auto; padding: 28px; text-align: center; background: white; border: 1px solid #d9e5df; }.error-state { color: #991b1b; }
 .detail-overlay { position: fixed; inset: 0; z-index: 10; display: flex; justify-content: flex-end; background: rgba(13, 35, 27, .48); }
 .detail-panel { position: relative; width: min(520px, 100%); height: 100%; overflow: auto; padding: 56px clamp(24px, 5vw, 48px); background: #fbfdfb; box-shadow: -12px 0 30px rgba(13, 35, 27, .16); }.close-button { position: absolute; top: 20px; right: 20px; width: 44px; height: 44px; border-radius: 50%; font-size: 28px; line-height: 1; }.detail-description { margin: 24px 0; color: #526e62; line-height: 1.7; }.primary-button { width: 100%; min-height: 48px; border: 0; border-radius: 6px; background: #1f754e; color: white; font-weight: 800; cursor: pointer; }.primary-button:disabled { cursor: not-allowed; background: #a9bbb2; }.registration-result { margin: 16px 0 0; padding: 12px; background: #e7f6ed; color: #17613f; line-height: 1.5; }
+.confirmation-field { display: flex; grid-template-columns: auto 1fr; align-items: start; gap: 10px; margin: 20px 0 8px; color: #526e62; font-size: 13px; font-weight: 500; line-height: 1.5; }.confirmation-field input { width: 18px; height: 18px; margin: 0; accent-color: #1f754e; }.field-error { margin: 0 0 12px; color: #a33a32; font-size: 13px; }
 @media (max-width: 640px) { .app-shell { padding: 28px 16px; }.page-header { display: block; }.refresh-button { margin-top: 20px; }.filter-bar { align-items: stretch; }.filter-bar label, select { width: 100%; }.result-count { width: 100%; margin: 0; } }
 </style>
