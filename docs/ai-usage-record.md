@@ -19,7 +19,7 @@
 | AI-003 | 2026-11-29 | 项目组 | 缺陷修复 | 修复 CI 因子包缺失导致的 ENOENT | 子包不存在时 CI 通过；子包存在但缺脚本时 CI 失败 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | Issue #7、`scripts/run-workspace.js`、根脚本与文档变更 | `npm test`、`npm run lint`、缺脚本探测、CI run 46172952088 success | 改写 | AI 初版方案直接调用 `npm --prefix backend`，未处理文档基线阶段子包缺失；改为分发器后采纳 | 6378bb6 |
 | AI-004 | 2026-11-30 | 项目组 | M1 后端骨架 | 按 Issue #1 建立活动、报名记录、候补查询的 DDL 与 CRUD 接口骨架，明确不实现名额判定与事务决策 | `TBL_ACTIVITY`、`TBL_REGISTRATION`、`TBL_AUDIT_LOG` 字段与数据库设计一致；API 示例与 `08_API接口.md` 对齐；测试与 lint 可执行 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `backend/src/`、`backend/tests/`、接口与设计文档同步 | `npm test`、`npm run lint`、DDL 字段检查、接口测试；首次安装受原生构建工具影响，重建后本地与 CI 均通过 | 采纳 | 按人工确认采用 `TBL_REGISTRATION.status = WAITLISTED`，不新增候补表；名额判定与事务逻辑留给后续 Issue | 3be2df8、3995781、PR #21 |
 | AI-005 | 2026-11-30 | 项目组 | Issue #4 前端 | 建立活动列表、筛选、详情、报名入口与状态展示 | `npm test`、`npm run lint`、前端 build 通过；API-006、API-007、API-008 对齐；不在前端实现名额判定；`npm run dev` 双服务启动 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `frontend/src/`、`frontend/tests/`、`scripts/dev.js`、前端工作区配置 | Vitest 组件测试、`vue-tsc`、Vite build、ESLint、根门禁、Windows 本地 smoke test；backend 3000 与 Vite 5173 均 ready | 采纳 | 报名按钮只调用后端 API-008 并展示 `ADMITTED`/`WAITLISTED` 等理由码；确认字段只做前端校验，名额决策留在后端 | 待提交 |
-| AI-006 | 2026-11-30 | 项目组 | AI 过程记录 | 提供一条可供全组照抄的 AI 使用记录样例，并处理 Issue #6 指定编号与现有编号冲突 | 12 列全部填写；三态必填；拒绝项写明原因；关联具体 commit；格式与 AI-001 至 AI-005 一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `docs/demo/ai-output/AI-006-output.md`、本条记录详情 | 表头与单元格逐项检查；编号唯一性检查；commit 与 `git show` 核对；`git diff --check` | 改写 | Issue #6 原要求使用 AI-004，但 AI-004 已被 Issue #1 使用；按 `AGENTS.md` 第 3、5 节拒绝重复编号，改用下一可用编号 AI-006，并保留拒绝原因与替代方案 | 待提交 |
+| AI-006 | 2026-11-30 | 项目组 | AI 过程记录 | 提供一条可供全组照抄的 AI 使用记录样例，并处理 Issue #6 指定编号与现有编号冲突 | 12 列全部填写；三态必填；拒绝项写明原因；关联具体 commit；格式与 AI-001 至 AI-005 一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `docs/demo/ai-output/AI-006-output.md`、本条记录详情 | 表头与单元格逐项检查；编号唯一性检查；commit 与 `git show` 核对；`git diff --check` | 改写 | Issue #6 原要求使用 AI-004，但 AI-004 已被 Issue #1 使用；按 `AGENTS.md` 第 3、5 节拒绝重复编号，改用下一可用编号 AI-006，并保留拒绝原因与替代方案 | d804e70 |
 
 ## 3. AI-001 详情
 
@@ -167,7 +167,7 @@ CI: All jobs have failed
 ### 6.1 样例总表行
 
 ````text
-| AI-006 | 2026-11-30 | 项目组 | AI 过程记录 | 提供一条可供全组照抄的 AI 使用记录样例，并处理 Issue #6 指定编号与现有编号冲突 | 12 列全部填写；三态必填；拒绝项写明原因；关联具体 commit；格式与 AI-001 至 AI-005 一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | docs/demo/ai-output/AI-006-output.md、本条记录详情 | 表头与单元格逐项检查；编号唯一性检查；commit 与 git show 核对；git diff --check | 改写 | Issue #6 原要求使用 AI-004，但 AI-004 已被 Issue #1 使用；按 AGENTS.md 第 3、5 节拒绝重复编号，改用下一可用编号 AI-006，并保留拒绝原因与替代方案 | <实际 commit hash> |
+| AI-006 | 2026-11-30 | 项目组 | AI 过程记录 | 提供一条可供全组照抄的 AI 使用记录样例，并处理 Issue #6 指定编号与现有编号冲突 | 12 列全部填写；三态必填；拒绝项写明原因；关联具体 commit；格式与 AI-001 至 AI-005 一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | docs/demo/ai-output/AI-006-output.md、本条记录详情 | 表头与单元格逐项检查；编号唯一性检查；commit 与 git show 核对；git diff --check | 改写 | Issue #6 原要求使用 AI-004，但 AI-004 已被 Issue #1 使用；按 AGENTS.md 第 3、5 节拒绝重复编号，改用下一可用编号 AI-006，并保留拒绝原因与替代方案 | d804e70；最终回填提交见本记录变更历史 |
 ````
 
 ### 6.2 验收条件
