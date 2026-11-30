@@ -1,9 +1,17 @@
-> 文档版本：v1.0.8
+> 文档版本：v1.0.9
 > 最后更新：2026-11-30
 > 作者 / 责任人：项目组
 > 状态：已基线
 
 # 迭代记录
+
+## [1.0.9] - 2026-11-30
+
+| 类别 | 内容 |
+|---|---|
+| 新增 | `.github/workflows/auto-assign.yml`：Issue 评论"认领"后自动把首位认领者设为 Assignee，已有 Assignee 不重复分配 |
+| 新增 | `scripts/auto-assign.js` 与 `scripts/auto-assign.test.js`：认领判定、二次校验与 7 条单元测试 |
+| 同步 | `package.json` 根 test 纳入认领脚本测试；`CONTRIBUTING.md`、`docs/maintainer-guide.md` 更新认领操作 |
 
 ## [1.0.8] - 2026-11-30
 
