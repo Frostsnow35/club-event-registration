@@ -1,9 +1,17 @@
-> 文档版本：v1.0.7
-> 最后更新：2026-11-29
+> 文档版本：v1.0.8
+> 最后更新：2026-11-30
 > 作者 / 责任人：项目组
 > 状态：已基线
 
 # 迭代记录
+
+## [1.0.8] - 2026-11-30
+
+| 类别 | 内容 |
+|---|---|
+| 变更 | AI 使用记录从简：写清任务、工具、输入输出位置、三态、关联提交即可；不要求 Agent 流程截图、逐字原始输出与拒绝库汇总 |
+| 同步 | AGENTS.md、CONTRIBUTING.md、README.md、docs/03、docs/05、docs/10、docs/demo/README.md、docs/maintainer-guide.md、docs/review-checklist.md、docs/issue-coverage-audit.md、docs/ai-usage-record.md |
+| 决策 | Issue #6 标题与要求改为 AI 使用记录样例，移除截图留痕交付字段 |
 
 ## [1.0.7] - 2026-11-29
 
