@@ -4,10 +4,11 @@
   "private": true,
   "description": "校园社团活动报名与候补管理系统",
   "workspaces": [
-    "backend"
+    "backend",
+    "frontend"
   ],
   "scripts": {
-    "dev": "node scripts/run-workspace.js backend dev && node scripts/run-workspace.js frontend dev",
+    "dev": "node scripts/dev.js",
     "test": "node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test",
     "lint": "node scripts/run-workspace.js backend lint && node scripts/run-workspace.js frontend lint",
     "seed": "node scripts/run-workspace.js backend seed"

@@ -29,7 +29,7 @@
 
 ## 3. 本地启动
 
-代码骨架在里程碑 M1 落地。当前仓库为文档基线：`npm test` 与 `npm run lint` 对未落地子包输出 SKIP 并返回 0；子包存在但缺少对应脚本时返回 1。`npm run dev` 与 `npm run seed` 在 M1 子包落地后启用。
+M1 前后端骨架已落地。根命令 `npm run dev` 会并行启动 Express 后端（`http://localhost:3000`）与 Vite 前端（`http://localhost:5173`）；`npm run seed` 初始化 SQLite 表结构。
 
 ````bash
 git clone https://github.com/Frostsnow35/club-event-registration.git
@@ -44,6 +44,7 @@ npm run dev
 ````bash
 npm test
 npm run lint
+npm run build --workspace frontend
 ````
 
 ## 4. 目录结构
