@@ -1,4 +1,4 @@
-> 文档版本：v1.0.2
+> 文档版本：v1.0.3
 > 最后更新：2026-11-30
 > 作者 / 责任人：维护者
 > 状态：已基线
@@ -41,8 +41,8 @@
 ## 3. 网页操作
 
 1. 打开 Issue，确认状态为 Backlog 且无其他 Assignee
-2. 在评论输入 `认领`，说明从哪天开始、预计交付哪个 PR
-3. 右侧 Assignee 选自己，项目状态改为 In Progress
+2. 在评论输入 `认领`，说明从哪天开始、预计交付哪个 PR；机器人自动把首位认领者设为 Assignee
+3. 确认 Assignee 已由机器人设置，项目状态改为 In Progress
 4. 从 `main` 拉取最新代码，创建分支 `issue/<编号>-<slug>`
 5. 开发、提交、推分支、开 PR，PR 标题写 `close #<编号> <简述>`
 6. CI `verify` 通过后，由其他成员审查；维护者自己开的 PR 由管理员直接合并或另请一名成员批准
@@ -55,7 +55,6 @@
 ````bash
 gh issue view 1 --repo Frostsnow35/club-event-registration
 gh issue comment 1 --repo Frostsnow35/club-event-registration --body "认领"
-gh issue edit 1 --repo Frostsnow35/club-event-registration --add-assignee Frostsnow35
 git checkout main
 git pull origin main
 git checkout -b issue/1-backend-bootstrap
@@ -113,6 +112,7 @@ PR 描述按 `.github/PULL_REQUEST_TEMPLATE.md` 填完整，写清关联 Issue�
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.3 | 2026-11-30 | 认领改为评论触发机器人自动分配 Assignee | 维护者 | — |
 | v1.0.2 | 2026-11-30 | #6 要求改为 AI 使用记录样例，移除截图相关工作项 | 维护者 | — |
 | v1.0.1 | 2026-11-29 | 记录 #1、#6、#4 实际认领 | 维护者 | — |
 | v1.0.0 | 2026-11-29 | 初稿：认领清单、网页与命令操作、供料摘要 | 维护者 | — |
