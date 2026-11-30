@@ -1,5 +1,5 @@
-> 文档版本：v1.0.4
-> 最后更新：2026-11-29
+> 文档版本：v1.0.5
+> 最后更新：2026-11-30
 > 作者 / 责任人：项目组
 > 状态：已基线
 > 关联文档：docs/01_需求与范围.md、docs/02_系统设计.md、docs/ai-usage-record.md
@@ -105,9 +105,9 @@ club-event-registration/
 | Issue | 任务发布、认领、验收 | CONTRIBUTING.md |
 | PR | 代码交付、评审、合并 | CONTRIBUTING.md |
 | AGENTS.md | 约束 AI 生成行为 | 仓库根目录 |
-| docs/ai-usage-record.md | 记录提示、输出、核验、拒绝原因 | AGENTS.md |
+| docs/ai-usage-record.md | 记录任务、工具、输入输出位置、三态、关联提交 | AGENTS.md |
 | docs/review-checklist.md | 统一评审口径 | CONTRIBUTING.md |
-| docs/demo/README.md | 截图拍什么、命名与最小集 | 课程 PDF 第 2 页过程证据要求 |
+| docs/demo/README.md | 演示材料归档与命名 | 现场演示需要 |
 
 ## 7. 课程要求映射
 
@@ -132,6 +132,7 @@ club-event-registration/
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.5 | 2026-11-30 | AI 使用记录从简，协作入口移除截图必填 | 项目组 | — |
 | v1.0.4 | 2026-11-29 | 补维护者认领与操作指引入口 | 项目组 | — |
 | v1.0.3 | 2026-11-29 | 补截图内容指引入口 | 项目组 | — |
 | v1.0.2 | 2026-11-29 | 修复 CI 子包缺失导致的 ENOENT | 项目组 | — |
