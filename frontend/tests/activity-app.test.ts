@@ -61,10 +61,10 @@ describe('activity app', () => {
     fetchMock.mockRestore();
   });
 
-  it('submits the registration entry point and shows the returned status', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  it('shows the not-open message when the backend returns 501', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (input === '/api/activities') return { ok: true, json: async () => ({ items: [activities[0]], total: 1 }) } as Response;
-      return { ok: true, json: async () => ({ reasonCode: 'WAITLISTED', waitlistSeq: 5 }) } as Response;
+      return { ok: false, status: 501 } as Response;
     });
     const wrapper = mount(ActivityApp);
     await flushPromises();
@@ -72,6 +72,8 @@ describe('activity app', () => {
     await wrapper.get('[data-testid="registration-confirmation"]').setValue(true);
     await wrapper.get('[data-testid="register-button"]').trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain('已进入候补');
+    expect(wrapper.text()).toContain('报名功能未开放');
+    expect(wrapper.text()).not.toContain('已进入候补');
+    fetchMock.mockRestore();
   });
 });

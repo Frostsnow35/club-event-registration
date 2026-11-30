@@ -37,13 +37,29 @@ export interface RegistrationRow {
   updated_at: string;
 }
 
-export function toActivityResponse(row: ActivityRow) {
+export type DerivedStatus = 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'CANCELLED';
+
+export function toActivityResponse(
+  row: ActivityRow,
+  counts: { validCount: number; waitlistCount: number } = { validCount: 0, waitlistCount: 0 },
+) {
+  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const derivedStatus: DerivedStatus = row.status === 'CANCELLED'
+    ? 'CANCELLED'
+    : now < row.registration_start
+      ? 'REGISTRATION_CLOSED'
+      : now > row.registration_end
+        ? 'REGISTRATION_CLOSED'
+        : 'REGISTRATION_OPEN';
   return {
     id: row.id,
     clubId: row.club_id,
     title: row.title,
     capacity: row.capacity,
     status: row.status,
+    derivedStatus,
+    validCount: counts.validCount,
+    waitlistCount: counts.waitlistCount,
     registrationStart: row.registration_start,
     registrationEnd: row.registration_end,
     eventStart: row.event_start,

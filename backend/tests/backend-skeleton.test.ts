@@ -43,16 +43,36 @@ describe('backend skeleton', () => {
     };
 
     const created = await request(app).post('/api/activities').send(payload).expect(201);
-    expect(created.body).toMatchObject({ id: 1, title: payload.title, status: 'DRAFT' });
+    expect(created.body).toMatchObject({
+      id: 1, title: payload.title, status: 'DRAFT',
+      derivedStatus: 'REGISTRATION_CLOSED', validCount: 0, waitlistCount: 0,
+    });
     await request(app).get('/api/activities').expect(200).expect(({ body }) => {
-      expect(body).toMatchObject({ total: 1, items: [{ id: 1, title: payload.title }] });
+      expect(body).toMatchObject({ total: 1, items: [{ id: 1, title: payload.title, derivedStatus: 'REGISTRATION_CLOSED' }] });
     });
     await request(app).get('/api/activities/1').expect(200).expect(({ body }) => {
       expect(body).toMatchObject({ id: 1, title: payload.title });
     });
-    await request(app).patch('/api/activities/1').send({ description: '更新说明' }).expect(200);
+    await request(app).patch('/api/activities/1').send({ description: '更新说明', expectedVersion: 1 }).expect(200);
+    await request(app).patch('/api/activities/1').send({ description: '过期更新', expectedVersion: 1 })
+      .expect(409).expect(({ body }) => expect(body.error.code).toBe('VERSION_CONFLICT'));
     await request(app).delete('/api/activities/1').expect(204);
     await request(app).get('/api/activities/1').expect(404);
+  });
+
+  it('refuses to delete an activity that has registrations', async () => {
+    const { app, database } = createTestApp();
+    database.prepare(`
+      INSERT INTO TBL_ACTIVITY (club_id, title, capacity, status, registration_start, registration_end, event_start, location, created_at)
+      VALUES (1, '有报名的活动', 10, 'DRAFT', '2026-12-01 09:00:00', '2026-12-05 18:00:00', '2026-12-06 14:00:00', 'A301', '2026-11-30 00:00:00')
+    `).run();
+    database.prepare(`
+      INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, reason_code, created_at, updated_at)
+      VALUES (1, 1, 'ADMITTED', 'ADMITTED', '2026-11-30 00:00:00', '2026-11-30 00:00:00')
+    `).run();
+    await request(app).delete('/api/activities/1').expect(409).expect(({ body }) => {
+      expect(body.error.code).toBe('ACTIVITY_IN_USE');
+    });
   });
 
   it('exposes registration CRUD routes without making a capacity decision', async () => {
