@@ -44,6 +44,9 @@
 | API-010 | POST | `/activities/:id/cancel` | 社团管理员、系统管理员 | 取消活动 |
 | API-011 | GET | `/activities/:id/roster` | 社团管理员 | 名单导出数据 |
 | API-012 | GET | `/audit-logs` | 系统管理员 | 审计日志查询 |
+| API-013 | POST | `/registrations` | 内部骨架 | 按显式状态创建报名记录，不做名额判定 |
+| API-014 | GET/PATCH/DELETE | `/registrations/:id` | 内部骨架 | 报名记录 CRUD |
+| API-015 | GET | `/activities/:id/waitlist` | 社团管理员 | 查询 `WAITLISTED` 记录 |
 
 ## 4. 接口详情
 
@@ -196,6 +199,8 @@
 
 请求体为空，用户身份来自 token。响应 `201`：
 
+前端在提交前要求用户确认活动时间、地点和报名规则；确认字段只用于前端校验，提交 API-008 时仍发送空 JSON 对象，不携带名额或候补决策字段。
+
 ````json
 {
   "registrationId": 31,
@@ -236,6 +241,26 @@ paths:
 ````
 
 无候补时 `promotedRegistrationId` 为 `null`。
+
+### API-013 报名记录骨架写入
+
+该接口仅用于后端骨架的资源 CRUD 和测试数据写入。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务。
+
+请求：
+
+````json
+{
+  "activityId": 12,
+  "userId": 7,
+  "status": "WAITLISTED",
+  "waitlistSeq": 5,
+  "reasonCode": "WAITLISTED"
+}
+````
+
+响应 `201`：返回 `id`、`activityId`、`userId`、`status`、`waitlistSeq`、`reasonCode`、`createdAt`、`updatedAt`。
+
+业务报名入口 API-008 在名额引擎落地前返回 `501 NOT_IMPLEMENTED`，响应示例见本节“ M1 后端骨架边界”。
 
 ### API-010 取消活动
 
@@ -295,10 +320,28 @@ paths:
 | `409` | 业务冲突，如 `DUPLICATE`、`CLOSED`、`CAPACITY_LOCKED` |
 | `500` | 服务端异常，响应中只写通用描述 |
 
-## 变更记录
+## 6. M1 后端骨架边界
+
+Issue #1 只提供活动、报名记录与候补查询的数据访问和接口骨架。报名创建接口 `POST /activities/:id/registrations` 暂返回 `501 NOT_IMPLEMENTED`，名额判定、候补序号分配、递补顺序和事务边界由后续名额引擎 Issue 按人工确认的业务规则实现；本阶段不对这些规则做应用层推断。
+
+报名记录的候补形态仍使用 `TBL_REGISTRATION.status = WAITLISTED`，候补查询接口为 `GET /activities/:id/waitlist`。活动与报名记录的 CRUD 骨架响应字段沿用本文件既有 camelCase 示例，数据库字段沿用 `docs/07_数据库设计.md` 的 snake_case DDL。
+
+骨架响应示例：
+
+````json
+{
+  "error": {
+    "code": "NOT_IMPLEMENTED",
+    "message": "名额判定与报名事务由后续名额引擎实现"
+  }
+}
+````
+
+## 7. 变更记录
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.1 | 2026-11-30 | Issue #1 增加后端 CRUD 骨架边界、报名记录 CRUD 与候补查询接口 | 项目组 | — |
 | v1.0.0 | 2026-11-29 | 初稿：12 个接口与错误码 | 项目组 | — |
 
 ## 待确认
