@@ -6,4 +6,4 @@
 - [x] 补齐 TC-004、TC-005、TC-011、TC-012 接口测试
 - [x] 同步 API、测试、安全和追溯文档
 - [x] 运行 `npm test`、`npm run lint` 并归档实际输出
-- [x] 代码自审、提交 Conventional Commit、更新 Issue
+- [x] 代码自审、提交 Conventional Commit，创建 PR #30；Issue #5 将在 PR 合并后自动关闭
