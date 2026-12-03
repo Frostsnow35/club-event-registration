@@ -1,5 +1,5 @@
-> 文档版本：v1.0.3
-> 最后更新：2026-11-30
+> 文档版本：v1.0.4
+> 最后更新：2026-12-03
 > 作者 / 责任人：维护者
 > 状态：已基线
 > 关联文档：CONTRIBUTING.md、AGENTS.md、issue-coverage-audit.md
@@ -65,7 +65,6 @@ git checkout -b issue/1-backend-bootstrap
 ````text
 feat(backend): 初始化后端工程与 SQLite 迁移
 
-ai-ref: AI-004
 Closes #1
 ````
 
@@ -73,7 +72,7 @@ Closes #1
 
 ````bash
 git add -A
-git commit -m "feat(backend): 初始化后端工程与 SQLite 迁移" -m "ai-ref: AI-004" -m "Closes #1"
+git commit -m "feat(backend): 初始化后端工程与 SQLite 迁移" -m "Closes #1"
 git push -u origin issue/1-backend-bootstrap
 ````
 
@@ -112,6 +111,7 @@ PR 描述按 `.github/PULL_REQUEST_TEMPLATE.md` 填完整，写清关联 Issue�
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.4 | 2026-12-03 | 提交示例与 `git commit` 命令移除 `ai-ref` 参数 | 维护者 | — |
 | v1.0.3 | 2026-11-30 | 认领改为评论触发机器人自动分配 Assignee | 维护者 | — |
 | v1.0.2 | 2026-11-30 | #6 要求改为 AI 使用记录样例，移除截图相关工作项 | 维护者 | — |
 | v1.0.1 | 2026-11-29 | 记录 #1、#6、#4 实际认领 | 维护者 | — |
