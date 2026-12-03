@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
 
 const DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 const dateTime = z.string().regex(DATETIME, '时间格式须为 YYYY-MM-DD HH:mm:ss');
@@ -43,7 +43,6 @@ class DomainError extends Error {
   }
 }
 
-const formatNow = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const error = (response: Response, status: number, code: string, message: string) => response.status(status).json({ error: { code, message } });
 const idFrom = (request: Request) => Number(request.params.id);
 
@@ -89,7 +88,7 @@ export function createApp(database: Database.Database, options: {
   allowSkeletonRegistrationWrites?: boolean;
 } = {}) {
   const app = express();
-  const now: Clock = options.now ?? formatNow;
+  const now: Clock = options.now ?? formatShanghaiNow;
   const allowDevelopmentAuth = options.allowDevelopmentAuth ?? process.env.NODE_ENV !== 'production';
   const allowSkeletonRegistrationWrites = options.allowSkeletonRegistrationWrites ?? process.env.NODE_ENV !== 'production';
   app.use(express.json());

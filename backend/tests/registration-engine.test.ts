@@ -1,8 +1,9 @@
 import Database from 'better-sqlite3';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { initializeDatabase } from '../src/db.js';
+import { formatShanghaiNow } from '../src/types.js';
 
 const OPEN_NOW = '2026-12-03 12:00:00';
 const OPEN_START = '2026-12-01 09:00:00';
@@ -34,6 +35,42 @@ function auth(userId: number) {
 }
 
 describe('registration engine', () => {
+  it('formats the real clock in Asia/Shanghai instead of UTC', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T12:30:00Z'));
+    try {
+      expect(formatShanghaiNow()).toBe('2026-12-03 20:30:00');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('accepts a registration inside the Asia/Shanghai window using the real clock', async () => {
+    const database = new Database(':memory:');
+    initializeDatabase(database);
+    database.prepare(`
+      INSERT INTO TBL_USER (id, username, password_hash, role, created_at)
+      VALUES (1, 'student-1', 'hash', 'STUDENT', ?)
+    `).run(OPEN_START);
+    database.prepare(`
+      INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at)
+      VALUES (1, '测试社团', 1, ?)
+    `).run(OPEN_START);
+    database.prepare(`
+      INSERT INTO TBL_ACTIVITY (id, club_id, title, capacity, status, registration_start, registration_end, event_start, location, description, created_at)
+      VALUES (1, 1, '东八区窗口活动', 10, 'PUBLISHED', ?, ?, ?, 'A301', '', ?)
+    `).run('2026-12-03 20:00:00', '2026-12-03 21:00:00', '2026-12-10 19:00:00', OPEN_START);
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T12:30:00Z'));
+    try {
+      const app = createApp(database);
+      await request(app).post('/api/activities/1/registrations').set(auth(1)).send({}).expect(201);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects development identities when production authentication is not configured', async () => {
     const { database } = createRegistrationApp({ capacity: 10 });
     const productionApp = createApp(database, { now: () => OPEN_NOW, allowDevelopmentAuth: false });
