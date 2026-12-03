@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { MAX_SAFE_WAITLIST_SEQ } from './db.js';
 import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } from './time.js';
 import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { createAuthRouter } from './auth/auth-router.js';
+import { resolveAdminSignup, resolveJwtConfig } from './auth/config.js';
+import type { JwtConfig } from './auth/jwt.js';
 
 const dateTime = z.string().refine(isValidChinaDateTime, '时间必须是合法的 YYYY-MM-DD HH:mm:ss');
 
@@ -138,6 +141,9 @@ export function createApp(database: Database.Database, options: {
   now?: Clock;
   allowDevelopmentAuth?: boolean;
   allowSkeletonRegistrationWrites?: boolean;
+  /** 不传则按环境变量解析；测试可注入固定密钥与有效期。 */
+  jwt?: JwtConfig;
+  allowAdminSignup?: boolean;
 } = {}) {
   const app = express();
   const now: Clock = options.now ?? formatShanghaiNow;
@@ -240,6 +246,12 @@ export function createApp(database: Database.Database, options: {
   );
 
   app.use(express.json({ limit: '100kb', inflate: false }));
+
+  app.use('/api/auth', createAuthRouter({
+    database,
+    jwt: options.jwt ?? resolveJwtConfig(process.env),
+    allowAdminSignup: options.allowAdminSignup ?? resolveAdminSignup(process.env),
+  }));
 
   const activityResponse = (row: ActivityRow) => {
     const counts = database.prepare(`

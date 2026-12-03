@@ -5,6 +5,17 @@
 
 # 迭代记录
 
+## [1.3.0] - 2026-12-04
+
+| 类别 | 内容 |
+|---|---|
+| 新增 | Issue #8 认证闭环：`POST /api/auth/register`、`POST /api/auth/login`，密码以 bcrypt cost 12 落库，登录签发 HS256 JWT |
+| 新增 | `backend/src/auth/`：JWT 签发与校验、密码哈希、用户仓储、401 鉴权中间件，配置解析在生产缺密钥时启动失败 |
+| 新增 | `npm run seed` 幂等生成 `sysadmin` / `clubadmin` / `student01` 三个本地演示账号，保留 `dev-student`（ID 1） |
+| 新增 | AC-001 测试：`backend/tests/auth.test.ts`、`jwt.test.ts`、`auth-config.test.ts` |
+| 同步 | `docs/08_API接口.md` 补 API-001/002 字段约束、状态码与认证错误码；`docs/02_系统设计.md` 补错误码表与认证设计 |
+| 验证 | 命令与输出见 `docs/demo/test-output/issue-8-npm-test.txt` |
+
 ## [1.2.1] - 2026-12-04
 
 | 类别 | 内容 |
