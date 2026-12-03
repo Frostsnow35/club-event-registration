@@ -94,7 +94,11 @@ describe('registration engine', () => {
     process.env.NODE_ENV = 'production';
     let productionApp: ReturnType<typeof createApp>;
     try {
-      productionApp = createApp(database, { now: () => OPEN_NOW });
+      productionApp = createApp(database, {
+        now: () => OPEN_NOW,
+        // 生产模式必须显式提供 JWT 配置，否则创建应用即失败（#8）。
+        jwt: { secret: 'test-secret-test-secret-test-secret', expiresInSeconds: 3600 },
+      });
     } finally {
       if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = originalNodeEnv;

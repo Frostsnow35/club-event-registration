@@ -44,8 +44,17 @@ npm run dev
 ````bash
 npm test
 npm run lint
+npm run typecheck --workspace backend
 npm run build --workspace frontend
 ````
+
+`npm run seed` 除开发学生 `dev-student`（ID 1）外，还幂等写入三个本地演示账号（密码取自 `SEED_PASSWORD`，默认 `dev_only_password`；生产环境必须显式设置）：
+
+| 账号 | 角色 | 说明 |
+|---|---|---|
+| `sysadmin` | 系统管理员 | 建社团、指派管理员、查审计 |
+| `clubadmin` | 社团管理员 | 建活动、发布、导出名单 |
+| `student01` | 学生 | 学号 `2027010101`，报名与退报 |
 
 ## 4. 目录结构
 

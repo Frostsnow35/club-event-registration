@@ -28,6 +28,16 @@
 }
 ````
 
+### 2.1 认证与校验错误码
+
+| 码 | HTTP | 触发条件 |
+|---|---|---|
+| `INVALID_INPUT` | 400 | 请求体字段缺失、类型或格式不符 |
+| `DUPLICATE_USERNAME` | 400 | 注册时用户名已存在 |
+| `INVALID_CREDENTIALS` | 401 | 登录时用户名不存在或密码错误（不区分两者，避免用户名枚举） |
+| `UNAUTHENTICATED` | 401 | 缺失、过期或被篡改的访问令牌 |
+| `FORBIDDEN` | 403 | 角色或本人校验失败 |
+
 ## 3. 接口清单
 
 | 编号 | 方法 | 路径 | 角色 | 说明 |
@@ -75,6 +85,19 @@
 }
 ````
 
+字段约束：`username` 3–32 位字母、数字或下划线；`password` 至少 8 字符且不超过 72 字节；`role` 取 `STUDENT` / `CLUB_ADMIN` / `SYS_ADMIN`；`studentNo` 可选，6–20 位数字。
+
+状态码：
+
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `201` | 注册成功 | — |
+| `400` | 字段缺失或格式不符 | `INVALID_INPUT` |
+| `400` | 用户名已存在 | `DUPLICATE_USERNAME` |
+| `403` | 生产环境自助注册管理员账号 | `FORBIDDEN` |
+
+说明：`NODE_ENV=production` 时默认只允许注册 `STUDENT`；本地演示需要注册管理员时显式设置 `ALLOW_ADMIN_SIGNUP=true`。
+
 ### API-002 登录
 
 请求：
@@ -95,6 +118,16 @@
   "expiresIn": 3600
 }
 ````
+
+状态码：
+
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `200` | 登录成功 | — |
+| `400` | 用户名或密码为空 | `INVALID_INPUT` |
+| `401` | 用户名不存在或密码错误 | `INVALID_CREDENTIALS` |
+
+`token` 为 HS256 JWT，claims 含 `sub`（用户 ID）、`username`、`role`、`iat`、`exp`；默认有效期 3600 秒，可用 `JWT_EXPIRES_IN` 调整，密钥由 `JWT_SECRET` 提供。
 
 ### API-003 创建社团
 

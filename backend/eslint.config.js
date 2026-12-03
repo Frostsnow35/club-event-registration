@@ -21,6 +21,8 @@ export default [
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
+      // TypeScript 自己处理标识符与类型解析；no-undef 会误报 Buffer、NodeJS 等环境类型。
+      'no-undef': 'off',
     },
   },
 ];
