@@ -275,7 +275,7 @@ onMounted(load);
     <div class="table-wrap" data-testid="manage-table">
       <p v-if="loading" class="status-note">正在加载活动…</p>
       <p v-else-if="loadError" class="status-note status-note--error" role="alert">{{ loadError }}</p>
-      <div v-else-if="activities.length === 0" class="empty-state" data-testid="manage-empty-state">
+      <div v-else-if="activities?.length === 0" class="empty-state" data-testid="manage-empty-state">
         <p class="empty-state__text">暂无活动，可先在上方创建草稿</p>
       </div>
       <table v-else class="table-dense">

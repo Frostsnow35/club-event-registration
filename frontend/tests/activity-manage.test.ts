@@ -20,11 +20,15 @@ const activityBase = () => ({
 
 describe('club admin: activity lifecycle (API-004 / API-005 / API-010)', () => {
   it('creates a draft with the submitted fields', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      status: 201,
-      json: async () => ({ id: 1, status: 'DRAFT' }),
-    } as Response);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      // 列表 GET 与提交 POST 都请求 /api/activities，需用 method 区分。
+      if (input === '/api/activities' && (init as RequestInit | undefined)?.method === 'POST') {
+        // 提交表单的 POST 请求返回单条对象
+        return { ok: true, status: 201, json: async () => ({ id: 1, status: 'DRAFT' }) } as Response;
+      }
+      // 拉取列表的 GET 请求返回空数组
+      return { ok: true, json: async () => ({ items: [], total: 0 }) } as Response;
+    });
 
     const wrapper = mount(ActivityManageView);
     await flushPromises();
