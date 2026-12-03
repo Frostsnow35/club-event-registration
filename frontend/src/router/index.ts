@@ -24,8 +24,10 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', redirect: { name: 'activities' } },
       { path: 'activities', name: 'activities', component: () => import('../views/ActivitiesView.vue'), meta: { roles: ['STUDENT', 'CLUB_ADMIN', 'SYSTEM_ADMIN'], title: '活动中心' } },
+      { path: 'admin/activities', name: 'admin-activities', component: () => import('../views/AdminActivitiesView.vue'), meta: { roles: ['SYSTEM_ADMIN'], title: '全局活动' } },
       { path: 'my-registrations', name: 'my-registrations', component: () => import('../views/MyRegistrationsView.vue'), meta: { roles: ['STUDENT'], title: '我的报名' } },
       { path: 'manage', name: 'manage', component: () => import('../views/ActivityManageView.vue'), meta: { roles: ['CLUB_ADMIN'], title: '活动管理' } },
+      { path: 'manage/roster', name: 'roster', component: () => import('../views/RosterView.vue'), meta: { roles: ['CLUB_ADMIN'], title: '名单管理' } },
       { path: 'clubs', name: 'clubs', component: () => import('../views/ClubManageView.vue'), meta: { roles: ['SYSTEM_ADMIN'], title: '社团管理' } },
       { path: 'audit', name: 'audit', component: () => import('../views/AuditLogView.vue'), meta: { roles: ['SYSTEM_ADMIN'], title: '审计日志' } },
     ],

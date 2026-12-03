@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-type RegistrationStatus = 'ADMITTED' | 'WAITLISTED' | 'CANCELLED' | 'WITHDRAWN' | 'WAITLIST_LEFT';
+type RegistrationStatus = 'ADMITTED' | 'WAITLISTED' | 'CANCELLED' | 'WITHDRAWN' | 'WAITLIST_LEFT' | 'PROMOTED';
 
 interface BadgeConfig {
   label: string;
-  variant: 'admitted' | 'waitlisted' | 'cancelled' | 'neutral';
+  variant: 'admitted' | 'waitlisted' | 'cancelled' | 'neutral' | 'promoted';
 }
 
 const props = defineProps<{
@@ -18,6 +18,7 @@ const CONFIG: Partial<Record<RegistrationStatus, BadgeConfig>> = {
   CANCELLED: { label: '取消', variant: 'cancelled' },
   WITHDRAWN: { label: '已退报', variant: 'neutral' },
   WAITLIST_LEFT: { label: '已退出候补', variant: 'neutral' },
+  PROMOTED: { label: '已递补', variant: 'promoted' },
 };
 
 const current = computed<BadgeConfig>(
@@ -71,6 +72,12 @@ const current = computed<BadgeConfig>(
 .status-badge--cancelled {
   color: var(--color-danger);
   background: var(--color-danger-dim);
+  border-color: transparent;
+}
+
+.status-badge--promoted {
+  color: var(--color-accent);
+  background: rgba(88, 166, 255, 0.16);
   border-color: transparent;
 }
 

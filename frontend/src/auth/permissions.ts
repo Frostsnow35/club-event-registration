@@ -13,8 +13,10 @@ export interface MenuEntry {
  */
 export const MENU: MenuEntry[] = [
   { key: 'activities', label: '活动中心', path: '/activities', roles: ['STUDENT', 'CLUB_ADMIN', 'SYSTEM_ADMIN'] },
+  { key: 'admin-activities', label: '全局活动', path: '/admin/activities', roles: ['SYSTEM_ADMIN'] },
   { key: 'my-registrations', label: '我的报名', path: '/my-registrations', roles: ['STUDENT'] },
   { key: 'manage', label: '活动管理', path: '/manage', roles: ['CLUB_ADMIN'] },
+  { key: 'roster', label: '名单管理', path: '/manage/roster', roles: ['CLUB_ADMIN'] },
   { key: 'clubs', label: '社团管理', path: '/clubs', roles: ['SYSTEM_ADMIN'] },
   { key: 'audit', label: '审计日志', path: '/audit', roles: ['SYSTEM_ADMIN'] },
 ];

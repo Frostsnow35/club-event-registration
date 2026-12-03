@@ -1,14 +1,14 @@
-> 文档版本：v1.0.0
+> 文档版本：v1.1.0
 > 最后更新：2026-12-03
 > 作者 / 责任人：项目组
 > 状态：评审中
 > 关联文档：docs/01_需求与范围.md、docs/02_系统设计.md、docs/08_API接口.md、frontend/src/styles/index.css
 
-# 前端设计系统规范（Developer Style）
+# 前端设计系统规范（Light Developer Style）
 
 ## 1. 设计原则与视觉语言
 
-本项目前端采用「深色极客风（Developer Style）」：以终端 / 代码编辑器为意象，暗色画布、低对比边框、高可读等宽字体，强调数据密度与信息编码的一致可复验。
+本项目前端采用「浅色极客风（Light Developer Style）」：以现代开发者工具（GitHub / IDE 浅色主题）为意象，浅灰画布、纯白卡片、深灰文字、淡灰边框，配合高可读等宽字体，强调数据密度与信息编码的一致可复验。
 
 | 原则 | 说明 |
 |---|---|
@@ -25,24 +25,24 @@
 
 | 令牌 | 值 | 用途 |
 |---|---|---|
-| `--color-canvas` | `#0d1117` | 页面画布背景 |
-| `--color-surface` | `#161b22` | 侧栏 / 卡片 / 面板 |
-| `--color-surface-raised` | `#1c2128` | 悬浮 / 次级面板 / 表格行 hover |
-| `--color-edge` | `#30363d` | 常规边框 |
-| `--color-edge-muted` | `#21262d` | 极简分隔线 / 表格行线 |
-| `--color-ink` | `#e6edf3` | 主文字 |
-| `--color-ink-muted` | `#8b949e` | 次文字 / 标签 |
-| `--color-ink-faint` | `#6e7681` | 弱文字 / 占位 / 眉题 |
-| `--color-accent` | `#58a6ff` | 强调 / 链接 / 当前角色 |
-| `--color-accent-strong` | `#1f6feb` | 强调-深 / 主按钮 |
-| `--color-success` | `#3fb950` | ADMITTED / 成功 |
-| `--color-success-dim` | `rgba(63,185,80,.16)` | ADMITTED 徽章底色 |
-| `--color-warning` | `#d29922` | WAITLISTED / 候补 |
-| `--color-warning-dim` | `rgba(210,153,34,.16)` | WAITLISTED 徽章底色 |
-| `--color-danger` | `#f85149` | CANCELLED / 取消 / 越权 |
-| `--color-danger-dim` | `rgba(248,81,73,.16)` | CANCELLED 徽章底色 |
-| `--color-neutral` | `#8b949e` | 终态中性（WITHDRAWN / WAITLIST_LEFT） |
-| `--color-neutral-dim` | `rgba(139,148,158,.16)` | 中性徽章底色 |
+| `--color-canvas` | `#f5f7fa` | 页面画布背景 |
+| `--color-surface` | `#ffffff` | 侧栏 / 卡片 / 面板 |
+| `--color-surface-raised` | `#f6f8fa` | 悬浮 / 次级面板 / 表格行 hover |
+| `--color-edge` | `#d0d7de` | 常规边框 |
+| `--color-edge-muted` | `#e1e4e8` | 极简分隔线 / 表格行线 |
+| `--color-ink` | `#1f2328` | 主文字 |
+| `--color-ink-muted` | `#57606a` | 次文字 / 标签 |
+| `--color-ink-faint` | `#6e7781` | 弱文字 / 占位 / 眉题 |
+| `--color-accent` | `#0969da` | 强调 / 链接 / 当前角色 |
+| `--color-accent-strong` | `#0550ae` | 强调-深 / 主按钮 |
+| `--color-success` | `#1a7f37` | ADMITTED / 成功 |
+| `--color-success-dim` | `#dafbe1` | ADMITTED 徽章底色 |
+| `--color-warning` | `#9a6700` | WAITLISTED / 候补 |
+| `--color-warning-dim` | `#fff8c5` | WAITLISTED 徽章底色 |
+| `--color-danger` | `#cf222e` | CANCELLED / 取消 / 越权 |
+| `--color-danger-dim` | `#ffebe9` | CANCELLED 徽章底色 |
+| `--color-neutral` | `#57606a` | 终态中性（WITHDRAWN / WAITLIST_LEFT） |
+| `--color-neutral-dim` | `#f6f8fa` | 中性徽章底色 |
 
 ### 2.2 字体与等宽规则
 
@@ -87,7 +87,7 @@ JetBrains Mono 通过 `frontend/index.html` 的 Google Fonts `<link>` 引入，�
 |---|---|
 | 圆角 | 6px（小控件）/ 8px（面板、卡片）/ 999px（徽章） |
 | 边框 | 1px，常规用 `--color-edge`，极简分隔用 `--color-edge-muted` |
-| 阴影 | 深色主题下不依赖投影，改用 `--color-surface-raised` 提亮分层 |
+| 阴影 | 浅色主题下卡片以纯白底 + 细边框与浅灰画布分层，hover 行用 `--color-surface-raised`（浅灰）提灰；需要更强分层的弹层可加轻投影 |
 
 ## 3. 等宽字体强制应用规则
 
@@ -161,4 +161,5 @@ JetBrains Mono 通过 `frontend/index.html` 的 Google Fonts `<link>` 引入，�
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.1.0 | 2026-12-03 | 主题由深色切换为浅色极客风：色彩令牌更新为浅色系（画布 #f5f7fa、卡片 #ffffff、文字 #1f2328、边框 #e1e4e8），徽章改为浅底深字，等宽字体规范不变 | 项目组 | — |
 | v1.0.0 | 2026-12-03 | 初稿：设计令牌、等宽规则、数据密集表格、徽章、权限路由约定 | 项目组 | — |

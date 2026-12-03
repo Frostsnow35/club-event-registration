@@ -16,30 +16,30 @@
   --text-page-title: 1.5rem;
   --text-hero: 2rem;
 
-  /* 色彩（深色极客风） */
-  --color-canvas: #0d1117;
-  --color-surface: #161b22;
-  --color-surface-raised: #1c2128;
-  --color-edge: #30363d;
-  --color-edge-muted: #21262d;
-  --color-ink: #e6edf3;
-  --color-ink-muted: #8b949e;
-  --color-ink-faint: #6e7681;
-  --color-accent: #58a6ff;
-  --color-accent-strong: #1f6feb;
-  --color-success: #3fb950;
-  --color-success-dim: rgba(63, 185, 80, 0.16);
-  --color-warning: #d29922;
-  --color-warning-dim: rgba(210, 153, 34, 0.16);
-  --color-danger: #f85149;
-  --color-danger-dim: rgba(248, 81, 73, 0.16);
-  --color-neutral: #8b949e;
-  --color-neutral-dim: rgba(139, 148, 158, 0.16);
+  /* 色彩（浅色极客风 / Light Developer Style） */
+  --color-canvas: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f6f8fa;
+  --color-edge: #d0d7de;
+  --color-edge-muted: #e1e4e8;
+  --color-ink: #1f2328;
+  --color-ink-muted: #57606a;
+  --color-ink-faint: #6e7781;
+  --color-accent: #0969da;
+  --color-accent-strong: #0550ae;
+  --color-success: #1a7f37;
+  --color-success-dim: #dafbe1;
+  --color-warning: #9a6700;
+  --color-warning-dim: #fff8c5;
+  --color-danger: #cf222e;
+  --color-danger-dim: #ffebe9;
+  --color-neutral: #57606a;
+  --color-neutral-dim: #f6f8fa;
 }
 
 /* —— 基座 —— */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
