@@ -61,6 +61,61 @@ describe('backend skeleton', () => {
     await request(app).get('/api/activities/1').expect(404);
   });
 
+  it('TC-001 / AC-003: publishes a draft, locks capacity, and allows registration', async () => {
+    const { app } = createTestApp();
+    const payload = {
+      clubId: 1,
+      title: '发布流程活动',
+      capacity: 10,
+      registrationStart: '2026-12-01 09:00:00',
+      registrationEnd: '2026-12-05 18:00:00',
+      eventStart: '2026-12-06 14:00:00',
+      location: '教学楼 A301',
+    };
+    await request(app).post('/api/activities').send(payload).expect(201);
+
+    const published = await request(app).post('/api/activities/1/publish').expect(200).expect(({ body }) => {
+      expect(body.status).toBe('PUBLISHED');
+      expect(body.derivedStatus).toBe('REGISTRATION_OPEN');
+      expect(body.capacity).toBe(10);
+    });
+    expect(published.body).toMatchObject({ id: 1, capacity: 10 });
+
+    await request(app).patch('/api/activities/1').send({ capacity: 20 }).expect(409).expect(({ body }) => {
+      expect(body.error.code).toBe('CAPACITY_LOCKED');
+    });
+    await request(app).get('/api/activities/1').expect(200).expect(({ body }) => {
+      expect(body.capacity).toBe(10);
+    });
+
+    await request(app).post('/api/activities/1/publish').expect(200).expect(({ body }) => {
+      expect(body.status).toBe('PUBLISHED');
+    });
+    await request(app).post('/api/activities/1/registrations').set('Authorization', 'Bearer user-2').send({})
+      .expect(201).expect(({ body }) => expect(body.reasonCode).toBe('ADMITTED'));
+  });
+
+  it('rejects publishing a cancelled activity and rejects invalid single-field time updates', async () => {
+    const { app, database } = createTestApp();
+    await request(app).post('/api/activities').send({
+      clubId: 1,
+      title: '时间校验活动',
+      capacity: 2,
+      registrationStart: '2026-12-01 09:00:00',
+      registrationEnd: '2026-12-05 18:00:00',
+      eventStart: '2026-12-06 14:00:00',
+      location: 'A301',
+    }).expect(201);
+
+    await request(app).patch('/api/activities/1').send({ registrationStart: '2026-12-10 09:00:00' })
+      .expect(400).expect(({ body }) => expect(body.error.code).toBe('INVALID_TIME'));
+
+    database.prepare("UPDATE TBL_ACTIVITY SET status = 'CANCELLED' WHERE id = 1").run();
+    await request(app).post('/api/activities/1/publish').expect(409).expect(({ body }) => {
+      expect(body.error.code).toBe('INVALID_STATE');
+    });
+  });
+
   it('refuses to delete an activity that has registrations', async () => {
     const { app, database } = createTestApp();
     database.prepare(`

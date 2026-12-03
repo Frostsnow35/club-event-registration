@@ -140,7 +140,12 @@ export function createApp(database: Database.Database, options: {
     const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
     const { expectedVersion, ...input } = parsed.data;
-    if (input.registrationStart && input.registrationEnd && input.registrationEnd <= input.registrationStart) {
+    if (existing.status === 'PUBLISHED' && input.capacity !== undefined) {
+      return error(response, 409, 'CAPACITY_LOCKED', '活动发布后容量不可修改');
+    }
+    const nextStart = input.registrationStart ?? existing.registration_start;
+    const nextEnd = input.registrationEnd ?? existing.registration_end;
+    if (nextEnd <= nextStart) {
       return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
     }
     const columnMap: Record<string, string> = {
@@ -157,6 +162,18 @@ export function createApp(database: Database.Database, options: {
       if (result.changes === 0) return error(response, 409, 'VERSION_CONFLICT', '活动已被其他请求修改');
     }
     const row = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow;
+    return response.json(activityResponse(row));
+  });
+
+  app.post('/api/activities/:id/publish', (request, response) => {
+    const id = idFrom(request);
+    const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow | undefined;
+    if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (existing.status === 'CANCELLED') return error(response, 409, 'INVALID_STATE', '已取消活动不可发布');
+
+    const result = database.prepare("UPDATE TBL_ACTIVITY SET status = 'PUBLISHED' WHERE id = ? AND status = 'DRAFT'").run(id);
+    if (result.changes === 0) return response.json(activityResponse(existing));
+    const row = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow;
     return response.json(activityResponse(row));
   });
 
