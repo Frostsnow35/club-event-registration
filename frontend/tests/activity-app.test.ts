@@ -61,10 +61,16 @@ describe('activity app', () => {
     fetchMock.mockRestore();
   });
 
-  it('shows the not-open message when the backend returns 501', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  it('submits a development identity and renders a closed-window response', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (input === '/api/activities') return { ok: true, json: async () => ({ items: [activities[0]], total: 1 }) } as Response;
-      return { ok: false, status: 501 } as Response;
+      expect(input).toBe('/api/activities/1/registrations');
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer user-1');
+      return {
+        ok: false,
+        status: 409,
+        json: async () => ({ error: { code: 'CLOSED', message: '活动当前不在报名窗口' } }),
+      } as Response;
     });
     const wrapper = mount(ActivityApp);
     await flushPromises();
@@ -72,8 +78,8 @@ describe('activity app', () => {
     await wrapper.get('[data-testid="registration-confirmation"]').setValue(true);
     await wrapper.get('[data-testid="register-button"]').trigger('click');
     await flushPromises();
-    expect(wrapper.text()).toContain('报名功能未开放');
-    expect(wrapper.text()).not.toContain('已进入候补');
+    expect(wrapper.text()).toContain('报名已截止或活动暂未开放');
+    expect(wrapper.text()).not.toContain('报名功能未开放');
     fetchMock.mockRestore();
   });
 });

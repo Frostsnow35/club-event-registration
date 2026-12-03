@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
 
 const DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
 const dateTime = z.string().regex(DATETIME, '时间格式须为 YYYY-MM-DD HH:mm:ss');
@@ -28,13 +28,69 @@ const registrationSchema = z.object({
   reasonCode: z.string().min(1),
 });
 const registrationPatchSchema = registrationSchema.partial().omit({ activityId: true, userId: true });
+const registrationRequestSchema = z.object({}).strict();
 
-const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+type Clock = () => string;
+type AuthUser = { id: number; role: string };
+
+class DomainError extends Error {
+  constructor(
+    public readonly status: 400 | 401 | 403 | 404 | 409,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 const error = (response: Response, status: number, code: string, message: string) => response.status(status).json({ error: { code, message } });
 const idFrom = (request: Request) => Number(request.params.id);
 
-export function createApp(database: Database.Database) {
+function runImmediateTransaction<T>(database: Database.Database, operation: () => T): T {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = operation();
+    database.exec('COMMIT');
+    return result;
+  } catch (cause) {
+    try {
+      database.exec('ROLLBACK');
+    } catch {
+      // Preserve the original transaction error.
+    }
+    throw cause;
+  }
+}
+
+function authenticatedStudent(database: Database.Database, request: Request, allowDevelopmentAuth: boolean): AuthUser {
+  if (!allowDevelopmentAuth) throw new DomainError(401, 'AUTH_REQUIRED', '生产环境未配置登录认证');
+  const header = request.get('authorization');
+  const match = header?.match(/^Bearer user-([0-9]+)$/);
+  if (!match) throw new DomainError(401, 'AUTH_REQUIRED', '需要有效的 Bearer 身份令牌');
+
+  const user = database.prepare('SELECT id, role FROM TBL_USER WHERE id = ?').get(Number(match[1])) as AuthUser | undefined;
+  if (!user) throw new DomainError(401, 'INVALID_TOKEN', '身份令牌无效');
+  if (user.role !== 'STUDENT') throw new DomainError(403, 'FORBIDDEN', '只有学生账号可以报名或退报');
+  return user;
+}
+
+function sendDomainError(response: Response, cause: unknown) {
+  if (cause instanceof DomainError) return error(response, cause.status, cause.code, cause.message);
+  const message = cause instanceof Error ? cause.message : '';
+  if (message.includes('UNIQUE')) return error(response, 409, 'DUPLICATE', '报名记录已存在');
+  if (message.includes('FOREIGN KEY')) return error(response, 404, 'NOT_FOUND', '活动或用户不存在');
+  return error(response, 500, 'INTERNAL_ERROR', '服务端异常');
+}
+
+export function createApp(database: Database.Database, options: {
+  now?: Clock;
+  allowDevelopmentAuth?: boolean;
+  allowSkeletonRegistrationWrites?: boolean;
+} = {}) {
   const app = express();
+  const now: Clock = options.now ?? formatShanghaiNow;
+  const allowDevelopmentAuth = options.allowDevelopmentAuth ?? process.env.NODE_ENV !== 'production';
+  const allowSkeletonRegistrationWrites = options.allowSkeletonRegistrationWrites ?? process.env.NODE_ENV !== 'production';
   app.use(express.json());
 
   const activityResponse = (row: ActivityRow) => {
@@ -47,6 +103,7 @@ export function createApp(database: Database.Database) {
     return toActivityResponse(row, {
       validCount: counts.validCount ?? 0,
       waitlistCount: counts.waitlistCount ?? 0,
+      now: now(),
     });
   };
 
@@ -119,9 +176,74 @@ export function createApp(database: Database.Database) {
     return response.status(204).send();
   });
 
-  app.post('/api/activities/:id/registrations', (_request, response) => error(response, 501, 'NOT_IMPLEMENTED', '名额判定与报名事务由后续名额引擎实现'));
+  app.post('/api/activities/:id/registrations', (request, response) => {
+    try {
+      const user = authenticatedStudent(database, request, allowDevelopmentAuth);
+      const parsed = registrationRequestSchema.safeParse(request.body);
+      if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名请求不允许携带状态、用户或候补序号');
+
+      const result = runImmediateTransaction(database, () => {
+        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow | undefined;
+        if (!activity) throw new DomainError(404, 'NOT_FOUND', '活动不存在');
+        const current = now();
+        if (activity.status !== 'PUBLISHED' || current < activity.registration_start || current >= activity.registration_end) {
+          throw new DomainError(409, 'CLOSED', '活动当前不在报名窗口');
+        }
+
+        const duplicate = database.prepare('SELECT id FROM TBL_REGISTRATION WHERE activity_id = ? AND user_id = ?')
+          .get(activity.id, user.id) as { id: number } | undefined;
+        if (duplicate) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
+
+        const validCount = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+          .get(activity.id) as { count: number };
+        const admitted = validCount.count < activity.capacity;
+        const status = admitted ? 'ADMITTED' : 'WAITLISTED';
+        const waitlistSeq = admitted
+          ? null
+          : ((database.prepare("SELECT COALESCE(MAX(waitlist_seq), 0) AS maxSeq FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED'")
+            .get(activity.id) as { maxSeq: number }).maxSeq + 1);
+        const createdAt = now();
+        const insert = database.prepare(`
+          INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, waitlist_seq, reason_code, created_at, updated_at)
+          VALUES (@activityId, @userId, @status, @waitlistSeq, @reasonCode, @createdAt, @updatedAt)
+        `).run({
+          activityId: activity.id,
+          userId: user.id,
+          status,
+          waitlistSeq,
+          reasonCode: status,
+          createdAt,
+          updatedAt: createdAt,
+        });
+        const validCountSnapshot = admitted ? validCount.count + 1 : validCount.count;
+        database.prepare(`
+          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+          VALUES (@activityId, @userId, 'REGISTER', @reasonCode, @capacity, @validCount, @waitlistSeq, @createdAt)
+        `).run({
+          activityId: activity.id,
+          userId: user.id,
+          reasonCode: status,
+          capacity: activity.capacity,
+          validCount: validCountSnapshot,
+          waitlistSeq,
+          createdAt,
+        });
+        return {
+          registrationId: Number(insert.lastInsertRowid),
+          reasonCode: status,
+          waitlistSeq,
+          capacitySnapshot: activity.capacity,
+          validCountSnapshot,
+        };
+      });
+      return response.status(201).json(result);
+    } catch (cause) {
+      return sendDomainError(response, cause);
+    }
+  });
 
   app.post('/api/registrations', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const input = parsed.data;
@@ -142,11 +264,13 @@ export function createApp(database: Database.Database) {
   });
 
   app.get('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const row = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
     return row ? response.json(toRegistrationResponse(row)) : error(response, 404, 'NOT_FOUND', '报名记录不存在');
   });
 
   app.patch('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationPatchSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const existing = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
@@ -167,8 +291,77 @@ export function createApp(database: Database.Database) {
   });
 
   app.delete('/api/registrations/:id', (request, response) => {
-    const result = database.prepare('DELETE FROM TBL_REGISTRATION WHERE id = ?').run(idFrom(request));
-    return result.changes ? response.status(204).send() : error(response, 404, 'NOT_FOUND', '报名记录不存在');
+    try {
+      const user = authenticatedStudent(database, request, allowDevelopmentAuth);
+      const result = runImmediateTransaction(database, () => {
+        const registration = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
+        if (!registration) throw new DomainError(404, 'NOT_FOUND', '报名记录不存在');
+        if (registration.user_id !== user.id) throw new DomainError(403, 'FORBIDDEN', '只能退报本人的报名记录');
+        if (!['ADMITTED', 'WAITLISTED'].includes(registration.status)) {
+          throw new DomainError(409, 'INVALID_STATE', '当前报名状态不可退报');
+        }
+
+        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(registration.activity_id) as ActivityRow;
+        const validBefore = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+          .get(registration.activity_id) as { count: number };
+        const wasAdmitted = registration.status === 'ADMITTED';
+        const withdrawnAt = now();
+        database.prepare(`
+          UPDATE TBL_REGISTRATION
+          SET status = 'WITHDRAWN', waitlist_seq = NULL, reason_code = 'WITHDRAWN', updated_at = @updatedAt
+          WHERE id = @id
+        `).run({ id: registration.id, updatedAt: withdrawnAt });
+        database.prepare(`
+          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+          VALUES (@activityId, @userId, 'WITHDRAW', 'WITHDRAWN', @capacity, @validCount, @waitlistSeq, @createdAt)
+        `).run({
+          activityId: registration.activity_id,
+          userId: registration.user_id,
+          capacity: activity.capacity,
+          validCount: wasAdmitted ? validBefore.count - 1 : validBefore.count,
+          waitlistSeq: registration.waitlist_seq,
+          createdAt: withdrawnAt,
+        });
+
+        let promotedRegistrationId: number | null = null;
+        if (wasAdmitted) {
+          const next = database.prepare(`
+            SELECT * FROM TBL_REGISTRATION
+            WHERE activity_id = ? AND status = 'WAITLISTED'
+            ORDER BY waitlist_seq ASC, id ASC LIMIT 1
+          `).get(registration.activity_id) as RegistrationRow | undefined;
+          if (next) {
+            const promoteAt = now();
+            database.prepare(`
+              UPDATE TBL_REGISTRATION
+              SET status = 'ADMITTED', waitlist_seq = NULL, reason_code = 'PROMOTED', updated_at = @updatedAt
+              WHERE id = @id
+            `).run({ id: next.id, updatedAt: promoteAt });
+            database.prepare(`
+              INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+              VALUES (@activityId, @userId, 'PROMOTE', 'PROMOTED', @capacity, @validCount, @waitlistSeq, @createdAt)
+            `).run({
+              activityId: registration.activity_id,
+              userId: next.user_id,
+              capacity: activity.capacity,
+              validCount: validBefore.count,
+              waitlistSeq: next.waitlist_seq,
+              createdAt: promoteAt,
+            });
+            promotedRegistrationId = next.id;
+          }
+        }
+        return {
+          registrationId: registration.id,
+          status: 'WITHDRAWN',
+          promotedRegistrationId,
+          reasonCode: promotedRegistrationId === null ? 'WITHDRAWN' : 'PROMOTED',
+        };
+      });
+      return response.json(result);
+    } catch (cause) {
+      return sendDomainError(response, cause);
+    }
   });
 
   app.get('/api/activities/:id/waitlist', (request, response) => {

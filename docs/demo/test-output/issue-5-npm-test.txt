@@ -1,0 +1,86 @@
+
+> club-event-registration@1.0.1 test
+> node --test scripts/auto-assign.test.js && node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test
+
+TAP version 13
+# Subtest: 识别认领评论及常见写法
+ok 1 - 识别认领评论及常见写法
+  ---
+  duration_ms: 0.7689
+  type: 'test'
+  ...
+# Subtest: 非创建事件、PR 评论、机器人与非认领评论均跳过
+ok 2 - 非创建事件、PR 评论、机器人与非认领评论均跳过
+  ---
+  duration_ms: 0.6375
+  type: 'test'
+  ...
+# Subtest: 已有 Assignee 的 Issue 不再分配
+ok 3 - 已有 Assignee 的 Issue 不再分配
+  ---
+  duration_ms: 0.1095
+  type: 'test'
+  ...
+# Subtest: 首位认领者被选中
+ok 4 - 首位认领者被选中
+  ---
+  duration_ms: 0.1483
+  type: 'test'
+  ...
+# Subtest: 二次校验发现已认领时不调用分配接口
+ok 5 - 二次校验发现已认领时不调用分配接口
+  ---
+  duration_ms: 0.2303
+  type: 'test'
+  ...
+# Subtest: 有效认领写入 Assignee
+ok 6 - 有效认领写入 Assignee
+  ---
+  duration_ms: 0.2038
+  type: 'test'
+  ...
+# Subtest: 分配接口失败时抛出错误，便于重试与定位
+ok 7 - 分配接口失败时抛出错误，便于重试与定位
+  ---
+  duration_ms: 0.42
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 155.6781
+
+> club-event-registration-backend@1.0.0 test
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mE:/ai辅助软件开发项目/club-event-registration/backend[39m
+
+ [32m✓[39m tests/backend-skeleton.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 172[2mms[22m[39m
+ [32m✓[39m tests/registration-engine.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 717[2mms[22m[39m
+   [33m[2m✓[22m[39m registration engine[2m > [22mTC-004: same user repeated 100 times creates one record and returns 99 duplicates [33m 390[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 19:19:00
+[2m   Duration [22m 1.64s[2m (transform 141ms, setup 0ms, collect 630ms, tests 889ms, environment 0ms, prepare 326ms)[22m
+
+
+> club-event-registration-frontend@1.0.0 test
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mE:/ai辅助软件开发项目/club-event-registration/frontend[39m
+
+ [32m✓[39m tests/dev-config.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/activity-app.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 19:19:04
+[2m   Duration [22m 1.40s[2m (transform 156ms, setup 0ms, collect 301ms, tests 54ms, environment 1.05s, prepare 379ms)[22m
