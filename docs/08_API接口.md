@@ -45,7 +45,7 @@
 | API-011 | GET | `/activities/:id/roster` | 社团管理员 | 名单导出数据 |
 | API-012 | GET | `/audit-logs` | 系统管理员 | 审计日志查询 |
 | API-013 | POST | `/registrations` | 内部骨架 | 按显式状态创建报名记录，不做名额判定 |
-| API-014 | GET/PATCH/DELETE | `/registrations/:id` | 内部骨架 | 报名记录 CRUD |
+| API-014 | GET/PATCH | `/registrations/:id` | 内部骨架 | 非生产环境报名记录查询与修改；生产禁用骨架 CRUD，退报统一走 API-009 |
 | API-015 | GET | `/activities/:id/waitlist` | 社团管理员 | 查询 `WAITLISTED` 记录 |
 
 ## 4. 接口详情
@@ -244,7 +244,7 @@ paths:
 
 ### API-013 报名记录骨架写入
 
-该接口仅用于后端骨架资源 CRUD 和测试数据写入，不是学生业务报名入口。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务；学生报名统一使用 API-008。
+该接口仅用于非生产环境的后端骨架资源 CRUD 和测试数据写入，不是学生业务报名入口。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务；学生报名统一使用 API-008。生产环境禁用 `/api/registrations` 骨架 CRUD，避免绕过认证与名额引擎；退报统一使用 API-009。
 
 请求：
 
@@ -324,7 +324,7 @@ paths:
 
 非生产环境的本地开发身份使用 `Authorization: Bearer user-<userId>`，服务端查询 `TBL_USER` 校验用户存在并要求角色为 `STUDENT`；前端从仓库根 `.env` 的 `VITE_DEV_USER_ID` 读取本地开发用户编号。非生产环境执行 `npm run seed` 时会幂等创建 ID 为 1 的 `dev-student` 测试账号。生产模式默认拒绝该开发身份并返回 `401 AUTH_REQUIRED`；正式登录 token 与鉴权中间件不属于本 Issue 范围，部署前必须接入正式认证。
 
-报名和退报均在 `BEGIN IMMEDIATE` 事务内完成。报名事务在写入前检查活动状态、报名窗口、重复记录和有效报名数，写入报名记录后同步写 `REGISTER` 审计日志；退报事务校验本人身份，更新为 `WITHDRAWN`，并在原事务内按候补序号最小值递补，同时写 `WITHDRAW` 与 `PROMOTE` 审计日志。
+报名和退报均在 `BEGIN IMMEDIATE` 事务内完成。报名事务在写入前检查活动状态、报名窗口、重复记录和有效报名数，写入报名记录后同步写 `REGISTER` 审计日志；退报事务校验本人身份，更新为 `WITHDRAWN`，并在原事务内按候补序号最小值递补，同时写 `WITHDRAW` 与 `PROMOTE` 审计日志。非生产环境保留 API-013 至 API-014 骨架 CRUD 供测试使用；生产环境关闭 `/api/registrations` 骨架 CRUD，避免绕过业务报名和退报事务。
 
 报名记录的候补形态仍使用 `TBL_REGISTRATION.status = WAITLISTED`，候补查询接口为 `GET /activities/:id/waitlist`。活动与报名记录响应字段沿用本文件既有 camelCase 示例，数据库字段沿用 `docs/07_数据库设计.md` 的 snake_case DDL。
 
@@ -332,6 +332,7 @@ paths:
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.1.1 | 2026-12-03 | Issue #5：生产环境禁用绕过名额引擎的报名骨架写接口，API-013/014 仅供非生产 CRUD 测试 | 项目组 | — |
 | v1.1.0 | 2026-12-03 | Issue #5：API-008 实现事务报名；API-009 增加本人校验、退报递补与审计；记录本地开发身份边界 | 项目组 | — |
 | v1.0.1 | 2026-11-30 | Issue #1 增加后端 CRUD 骨架边界、报名记录 CRUD 与候补查询接口 | 项目组 | — |
 | v1.0.0 | 2026-11-29 | 初稿：12 个接口与错误码 | 项目组 | — |

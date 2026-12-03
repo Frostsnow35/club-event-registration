@@ -46,6 +46,37 @@ describe('registration engine', () => {
     expect(database.prepare('SELECT COUNT(*) AS count FROM TBL_REGISTRATION').get()).toEqual({ count: 0 });
   });
 
+  it('TC-017: disables skeleton registration writes in production mode', async () => {
+    const { database } = createRegistrationApp({ capacity: 10 });
+    const existing = database.prepare(`
+      INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, reason_code, created_at, updated_at)
+      VALUES (1, 2, 'ADMITTED', 'ADMITTED', ?, ?)
+    `).run(OPEN_NOW, OPEN_NOW);
+    const registrationId = Number(existing.lastInsertRowid);
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    let productionApp: ReturnType<typeof createApp>;
+    try {
+      productionApp = createApp(database, { now: () => OPEN_NOW });
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
+
+    await request(productionApp).post('/api/registrations').send({
+      activityId: 1,
+      userId: 3,
+      status: 'ADMITTED',
+      reasonCode: 'ADMITTED',
+    }).expect(404);
+    await request(productionApp).get(`/api/registrations/${registrationId}`).expect(404);
+    await request(productionApp).patch(`/api/registrations/${registrationId}`).send({ status: 'WITHDRAWN' }).expect(404);
+    await request(productionApp).delete(`/api/registrations/${registrationId}`).expect(401);
+
+    expect(database.prepare('SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = 1').get()).toEqual({ count: 1 });
+    expect(database.prepare('SELECT status FROM TBL_REGISTRATION WHERE id = ?').get(registrationId)).toEqual({ status: 'ADMITTED' });
+  });
+
   it('rejects non-student roles from the student registration endpoint', async () => {
     const { app, database } = createRegistrationApp({ capacity: 10 });
     database.prepare("UPDATE TBL_USER SET role = 'CLUB_ADMIN' WHERE id = 1").run();

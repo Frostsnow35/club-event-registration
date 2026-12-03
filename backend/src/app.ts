@@ -83,10 +83,15 @@ function sendDomainError(response: Response, cause: unknown) {
   return error(response, 500, 'INTERNAL_ERROR', '服务端异常');
 }
 
-export function createApp(database: Database.Database, options: { now?: Clock; allowDevelopmentAuth?: boolean } = {}) {
+export function createApp(database: Database.Database, options: {
+  now?: Clock;
+  allowDevelopmentAuth?: boolean;
+  allowSkeletonRegistrationWrites?: boolean;
+} = {}) {
   const app = express();
   const now: Clock = options.now ?? formatNow;
   const allowDevelopmentAuth = options.allowDevelopmentAuth ?? process.env.NODE_ENV !== 'production';
+  const allowSkeletonRegistrationWrites = options.allowSkeletonRegistrationWrites ?? process.env.NODE_ENV !== 'production';
   app.use(express.json());
 
   const activityResponse = (row: ActivityRow) => {
@@ -239,6 +244,7 @@ export function createApp(database: Database.Database, options: { now?: Clock; a
   });
 
   app.post('/api/registrations', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const input = parsed.data;
@@ -259,11 +265,13 @@ export function createApp(database: Database.Database, options: { now?: Clock; a
   });
 
   app.get('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const row = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
     return row ? response.json(toRegistrationResponse(row)) : error(response, 404, 'NOT_FOUND', '报名记录不存在');
   });
 
   app.patch('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationPatchSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const existing = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
