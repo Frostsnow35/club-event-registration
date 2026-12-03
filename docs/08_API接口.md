@@ -200,7 +200,7 @@
 
 ### API-008 报名
 
-请求体必须为空对象，用户身份来自 `Authorization: Bearer <token>`。服务端只从 token 解析用户，不接受客户端提交 `userId`、`status` 或 `waitlistSeq`。响应 `201`：
+请求体必须为空对象，用户身份来自 `Authorization: Bearer <token>`。服务端只从 token 解析用户，不接受客户端提交 `userId`、`status` 或 `waitlistSeq`。认证在读取请求体前执行，未认证请求优先返回 `401 AUTH_REQUIRED`。请求体必须为空 JSON 对象 `{}`；非空请求体必须使用 `application/json` 或 `application/*+json`，字符集为 UTF-8，大小不超过 100KB，禁止压缩编码。响应 `201`：
 
 前端在提交前要求用户确认活动时间、地点和报名规则；确认字段只用于前端校验，提交 API-008 时仍发送空 JSON 对象，不携带名额或候补决策字段。
 
@@ -263,7 +263,7 @@ paths:
 
 响应 `201`：返回 `id`、`activityId`、`userId`、`status`、`waitlistSeq`、`reasonCode`、`createdAt`、`updatedAt`。
 
-业务报名入口 API-008 已由名额引擎实现：活动必须为 `PUBLISHED` 且当前时间位于报名窗口内；容量未满返回 `ADMITTED`，满额返回 `WAITLISTED` 并分配服务端候补序号；重复报名返回 `409 DUPLICATE`，关闭窗口返回 `409 CLOSED`。
+业务报名入口 API-008 已由名额引擎实现：活动必须为 `PUBLISHED` 且当前时间位于报名窗口内；窗口按东八区严格日历时间解析，采用 `registration_start <= instant < registration_end`；容量未满返回 `ADMITTED`，满额返回 `WAITLISTED` 并从该活动全部历史非空候补序号的最大值递增，退出、递补和取消后的序号不复用；重复报名返回 `409 DUPLICATE`，关闭窗口返回 `409 CLOSED`。
 
 ### API-010 取消活动
 
@@ -335,6 +335,7 @@ paths:
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.2.1 | 2026-12-04 | PR #29 合并重建：API-008 严格请求体契约（认证优先、空对象、100KB、UTF-8、禁止压缩），历史候补序号按活动不复用 | 项目组 | — |
 | v1.2.0 | 2026-12-03 | Issue #10：新增 API-005 发布路由，发布后容量锁定与重复发布幂等；PATCH 单字段时间校验修正 | 项目组 | — |
 | v1.1.2 | 2026-12-03 | Issue #5：默认时钟改为东八区，和活动发布时间口径一致，修复报名窗口 8 小时偏移 | 项目组 | — |
 | v1.1.1 | 2026-12-03 | Issue #5：生产环境禁用绕过名额引擎的报名骨架写接口，API-013/014 仅供非生产 CRUD 测试 | 项目组 | — |
