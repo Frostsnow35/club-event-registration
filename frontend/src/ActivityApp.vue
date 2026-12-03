@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { listActivities, registerForActivity, type Activity } from './api';
+import { ApiError, listActivities, registerForActivity, type Activity } from './api';
 import { validateRegistrationForm } from './validation';
 
 const activities = ref<Activity[]>([]);
@@ -65,9 +65,17 @@ async function submitRegistration() {
         ? `已进入候补${result.waitlistSeq ? `，当前序号 ${result.waitlistSeq}` : ''}`
         : `报名结果：${result.reasonCode}`;
   } catch (error) {
-    registrationMessage.value = error instanceof Error && error.message.includes('501')
-      ? '报名功能未开放：名额判定与候补递补由后续名额引擎实现'
-      : error instanceof Error ? error.message : '报名请求失败';
+    if (error instanceof ApiError) {
+      registrationMessage.value = error.code === 'CLOSED'
+        ? '报名已截止或活动暂未开放'
+        : error.code === 'DUPLICATE'
+          ? '你已提交过该活动报名'
+          : error.code === 'AUTH_REQUIRED' || error.code === 'INVALID_TOKEN'
+            ? '本地开发用户身份无效，请检查 VITE_DEV_USER_ID 配置'
+            : error.message;
+    } else {
+      registrationMessage.value = error instanceof Error ? error.message : '报名请求失败';
+    }
   } finally {
     registering.value = false;
   }

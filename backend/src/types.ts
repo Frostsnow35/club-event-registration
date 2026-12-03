@@ -41,16 +41,14 @@ export type DerivedStatus = 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'CANCE
 
 export function toActivityResponse(
   row: ActivityRow,
-  counts: { validCount: number; waitlistCount: number } = { validCount: 0, waitlistCount: 0 },
+  counts: { validCount: number; waitlistCount: number; now?: string } = { validCount: 0, waitlistCount: 0 },
 ) {
-  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const now = counts.now ?? new Date().toISOString().replace('T', ' ').slice(0, 19);
   const derivedStatus: DerivedStatus = row.status === 'CANCELLED'
     ? 'CANCELLED'
-    : now < row.registration_start
+    : row.status !== 'PUBLISHED' || now < row.registration_start || now >= row.registration_end
       ? 'REGISTRATION_CLOSED'
-      : now > row.registration_end
-        ? 'REGISTRATION_CLOSED'
-        : 'REGISTRATION_OPEN';
+      : 'REGISTRATION_OPEN';
   return {
     id: row.id,
     clubId: row.club_id,

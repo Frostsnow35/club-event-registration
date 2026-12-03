@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { initializeDatabase } from '../src/db.js';
 
-function createTestApp() {
+function createTestApp(now = '2026-12-03 12:00:00') {
   const database = new Database(':memory:');
   initializeDatabase(database);
-  database.prepare("INSERT INTO TBL_USER (username, password_hash, role, created_at) VALUES ('admin', 'hash', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'admin', 'hash', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (2, 'student', 'hash', 'STUDENT', '2026-12-01 09:00:00')").run();
   database.prepare("INSERT INTO TBL_CLUB (name, admin_user_id, created_at) VALUES ('测试社团', 1, '2026-12-01 09:00:00')").run();
-  return { app: createApp(database), database };
+  return { app: createApp(database, { now: () => now }), database };
 }
 
 describe('backend skeleton', () => {
@@ -88,21 +89,26 @@ describe('backend skeleton', () => {
     }).expect(201);
     await request(app).post('/api/registrations').send({
       activityId: 1,
-      userId: 1,
+      userId: 2,
       status: 'WAITLISTED',
       waitlistSeq: 1,
       reasonCode: 'WAITLISTED',
     }).expect(201).expect(({ body }) => {
-      expect(body).toMatchObject({ activityId: 1, userId: 1, status: 'WAITLISTED', waitlistSeq: 1 });
+      expect(body).toMatchObject({ activityId: 1, userId: 2, status: 'WAITLISTED', waitlistSeq: 1 });
     });
-    await request(app).post('/api/activities/1/registrations').send({}).expect(501).expect(({ body }) => {
-      expect(body.error.code).toBe('NOT_IMPLEMENTED');
+    await request(app).post('/api/activities/1/registrations').set('Authorization', 'Bearer user-2').send({}).expect(409).expect(({ body }) => {
+      expect(body.error.code).toBe('CLOSED');
     });
     await request(app).get('/api/registrations/1').expect(200);
     await request(app).get('/api/activities/1/waitlist').expect(200).expect(({ body }) => {
       expect(body.items).toHaveLength(1);
     });
     await request(app).patch('/api/registrations/1').send({ reasonCode: 'UPDATED' }).expect(200);
-    await request(app).delete('/api/registrations/1').expect(204);
+    await request(app).delete('/api/registrations/1').set('Authorization', 'Bearer user-2').expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ registrationId: 1, status: 'WITHDRAWN', promotedRegistrationId: null, reasonCode: 'WITHDRAWN' });
+    });
+    await request(app).get('/api/registrations/1').expect(200).expect(({ body }) => {
+      expect(body).toMatchObject({ id: 1, status: 'WITHDRAWN', reasonCode: 'WITHDRAWN', waitlistSeq: null });
+    });
   });
 });
