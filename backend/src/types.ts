@@ -37,6 +37,8 @@ export interface RegistrationRow {
   updated_at: string;
 }
 
+import { deriveActivityStatus, parseChinaDateTimeMs } from './time.js';
+
 export type DerivedStatus = 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'CANCELLED';
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -50,11 +52,10 @@ export function toActivityResponse(
   counts: { validCount: number; waitlistCount: number; now?: string } = { validCount: 0, waitlistCount: 0 },
 ) {
   const now = counts.now ?? formatShanghaiNow();
-  const derivedStatus: DerivedStatus = row.status === 'CANCELLED'
-    ? 'CANCELLED'
-    : row.status !== 'PUBLISHED' || now < row.registration_start || now >= row.registration_end
-      ? 'REGISTRATION_CLOSED'
-      : 'REGISTRATION_OPEN';
+  const instantMs = parseChinaDateTimeMs(now);
+  const derivedStatus: DerivedStatus = instantMs === null
+    ? 'REGISTRATION_CLOSED'
+    : deriveActivityStatus(row, new Date(instantMs));
   return {
     id: row.id,
     clubId: row.club_id,

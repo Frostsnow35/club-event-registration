@@ -1,10 +1,13 @@
-import express, { type Request, type Response } from 'express';
+import { Buffer } from 'node:buffer';
+import { TextDecoder } from 'node:util';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
+import { MAX_SAFE_WAITLIST_SEQ } from './db.js';
+import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } from './time.js';
 import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
 
-const DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-const dateTime = z.string().regex(DATETIME, '时间格式须为 YYYY-MM-DD HH:mm:ss');
+const dateTime = z.string().refine(isValidChinaDateTime, '时间必须是合法的 YYYY-MM-DD HH:mm:ss');
 
 const activitySchema = z.object({
   clubId: z.number().int(),
@@ -28,9 +31,58 @@ const registrationSchema = z.object({
   reasonCode: z.string().min(1),
 });
 const registrationPatchSchema = registrationSchema.partial().omit({ activityId: true, userId: true });
-const registrationRequestSchema = z.object({}).strict();
+const STRUCTURED_JSON_MEDIA_TYPE = /^application\/[a-z0-9!#$&^_.+-]+\+json$/;
+const POSITIVE_SAFE_INTEGER_ID = /^[1-9]\d*$/;
 
 type Clock = () => string;
+
+function isAcceptedJsonContentType(value: string | undefined): boolean {
+  if (!value) return false;
+  const parts = value.split(';');
+  const essence = parts[0]?.trim().toLowerCase();
+  if (essence !== 'application/json' && !STRUCTURED_JSON_MEDIA_TYPE.test(essence ?? '')) return false;
+  for (const parameter of parts.slice(1)) {
+    const equal = parameter.indexOf('=');
+    if (equal <= 0) return false;
+    const key = parameter.slice(0, equal).trim().toLowerCase();
+    const raw = parameter.slice(equal + 1).trim();
+    const unquoted = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).trim() : raw;
+    if (!unquoted || (key === 'charset' && unquoted.toLowerCase() !== 'utf-8')) return false;
+  }
+  return true;
+}
+
+function parseRegistrationBody(request: Request): Record<string, never> | null {
+  if (!Buffer.isBuffer(request.body)) return null;
+  if (request.body.length === 0) return {};
+  if (!isAcceptedJsonContentType(request.get('content-type'))) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(request.body));
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || Object.getOwnPropertyNames(parsed).length > 0) {
+    return null;
+  }
+  return parsed as Record<string, never>;
+}
+
+function isBodyParserClientError(cause: unknown): boolean {
+  if (typeof cause !== 'object' || cause === null) return false;
+  const type = (cause as { type?: unknown }).type;
+  return typeof type === 'string' && new Set([
+    'entity.too.large',
+    'encoding.unsupported',
+    'charset.unsupported',
+    'encoding.invalid',
+    'entity.parse.failed',
+    'request.aborted',
+    'request.size.invalid',
+  ]).has(type);
+}
+
 type AuthUser = { id: number; role: string };
 
 class DomainError extends Error {
@@ -91,7 +143,103 @@ export function createApp(database: Database.Database, options: {
   const now: Clock = options.now ?? formatShanghaiNow;
   const allowDevelopmentAuth = options.allowDevelopmentAuth ?? process.env.NODE_ENV !== 'production';
   const allowSkeletonRegistrationWrites = options.allowSkeletonRegistrationWrites ?? process.env.NODE_ENV !== 'production';
-  app.use(express.json());
+
+  const registrationRawBodyParser = express.raw({
+    type: () => true,
+    limit: '100kb',
+    inflate: false,
+  });
+
+  app.post(
+    '/api/activities/:id/registrations',
+    (request, response, next) => {
+      try {
+        const user = authenticatedStudent(database, request, allowDevelopmentAuth);
+        response.locals.registrationUser = user;
+        next();
+      } catch (cause) {
+        sendDomainError(response, cause);
+      }
+    },
+    registrationRawBodyParser,
+    (request, response) => {
+      try {
+        const user = response.locals.registrationUser as AuthUser;
+        const rawId = request.params.id;
+        if (!POSITIVE_SAFE_INTEGER_ID.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
+          return error(response, 400, 'INVALID_INPUT', '活动编号无效');
+        }
+        const body = parseRegistrationBody(request);
+        if (body === null) return error(response, 400, 'INVALID_INPUT', '请求体须为空 JSON 对象');
+
+        const result = runImmediateTransaction(database, () => {
+          const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(Number(rawId)) as ActivityRow | undefined;
+          if (!activity) throw new DomainError(404, 'NOT_FOUND', '活动不存在');
+          const timestamp = now();
+          const instantMs = parseChinaDateTimeMs(timestamp);
+          if (instantMs === null || !isRegistrationWindowOpen(activity, new Date(instantMs))) {
+            throw new DomainError(409, 'CLOSED', '活动当前不在报名窗口');
+          }
+
+          const duplicate = database.prepare('SELECT id FROM TBL_REGISTRATION WHERE activity_id = ? AND user_id = ?')
+            .get(activity.id, user.id) as { id: number } | undefined;
+          if (duplicate) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
+
+          const validCount = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+            .get(activity.id) as { count: number };
+          const admitted = validCount.count < activity.capacity;
+          const status = admitted ? 'ADMITTED' : 'WAITLISTED';
+          const waitlistSeq = admitted
+            ? null
+            : ((database.prepare('SELECT MAX(waitlist_seq) AS maxSeq FROM TBL_REGISTRATION WHERE activity_id = ? AND waitlist_seq IS NOT NULL')
+              .get(activity.id) as { maxSeq: number | null }).maxSeq ?? 0) + 1;
+          if (waitlistSeq !== null && waitlistSeq > MAX_SAFE_WAITLIST_SEQ) {
+            throw new Error('Waitlist sequence reached safe integer limit');
+          }
+          const insert = database.prepare(`
+            INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, waitlist_seq, reason_code, created_at, updated_at)
+            VALUES (@activityId, @userId, @status, @waitlistSeq, @reasonCode, @createdAt, @updatedAt)
+            ON CONFLICT (activity_id, user_id) DO NOTHING
+          `).run({
+            activityId: activity.id,
+            userId: user.id,
+            status,
+            waitlistSeq,
+            reasonCode: status,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+          if (insert.changes === 0) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
+
+          const validCountSnapshot = admitted ? validCount.count + 1 : validCount.count;
+          database.prepare(`
+            INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+            VALUES (@activityId, @userId, 'REGISTER', @reasonCode, @capacity, @validCount, @waitlistSeq, @createdAt)
+          `).run({
+            activityId: activity.id,
+            userId: user.id,
+            reasonCode: status,
+            capacity: activity.capacity,
+            validCount: validCountSnapshot,
+            waitlistSeq,
+            createdAt: timestamp,
+          });
+          return {
+            registrationId: Number(insert.lastInsertRowid),
+            reasonCode: status,
+            waitlistSeq,
+            capacitySnapshot: activity.capacity,
+            validCountSnapshot,
+          };
+        });
+        return response.status(201).json(result);
+      } catch (cause) {
+        return sendDomainError(response, cause);
+      }
+    },
+  );
+
+  app.use(express.json({ limit: '100kb', inflate: false }));
 
   const activityResponse = (row: ActivityRow) => {
     const counts = database.prepare(`
@@ -111,7 +259,11 @@ export function createApp(database: Database.Database, options: {
     const parsed = activitySchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
     const input = parsed.data;
-    if (input.registrationEnd <= input.registrationStart) return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
+    const startMs = parseChinaDateTimeMs(input.registrationStart);
+    const endMs = parseChinaDateTimeMs(input.registrationEnd);
+    if (startMs === null || endMs === null || endMs <= startMs) {
+      return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
+    }
 
     const result = database.prepare(`
       INSERT INTO TBL_ACTIVITY (club_id, title, capacity, status, registration_start, registration_end, event_start, location, description, created_at)
@@ -145,7 +297,9 @@ export function createApp(database: Database.Database, options: {
     }
     const nextStart = input.registrationStart ?? existing.registration_start;
     const nextEnd = input.registrationEnd ?? existing.registration_end;
-    if (nextEnd <= nextStart) {
+    const nextStartMs = parseChinaDateTimeMs(nextStart);
+    const nextEndMs = parseChinaDateTimeMs(nextEnd);
+    if (nextStartMs === null || nextEndMs === null || nextEndMs <= nextStartMs) {
       return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
     }
     const columnMap: Record<string, string> = {
@@ -191,72 +345,6 @@ export function createApp(database: Database.Database, options: {
     }
     database.prepare('DELETE FROM TBL_ACTIVITY WHERE id = ?').run(id);
     return response.status(204).send();
-  });
-
-  app.post('/api/activities/:id/registrations', (request, response) => {
-    try {
-      const user = authenticatedStudent(database, request, allowDevelopmentAuth);
-      const parsed = registrationRequestSchema.safeParse(request.body);
-      if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名请求不允许携带状态、用户或候补序号');
-
-      const result = runImmediateTransaction(database, () => {
-        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow | undefined;
-        if (!activity) throw new DomainError(404, 'NOT_FOUND', '活动不存在');
-        const current = now();
-        if (activity.status !== 'PUBLISHED' || current < activity.registration_start || current >= activity.registration_end) {
-          throw new DomainError(409, 'CLOSED', '活动当前不在报名窗口');
-        }
-
-        const duplicate = database.prepare('SELECT id FROM TBL_REGISTRATION WHERE activity_id = ? AND user_id = ?')
-          .get(activity.id, user.id) as { id: number } | undefined;
-        if (duplicate) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
-
-        const validCount = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
-          .get(activity.id) as { count: number };
-        const admitted = validCount.count < activity.capacity;
-        const status = admitted ? 'ADMITTED' : 'WAITLISTED';
-        const waitlistSeq = admitted
-          ? null
-          : ((database.prepare("SELECT COALESCE(MAX(waitlist_seq), 0) AS maxSeq FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED'")
-            .get(activity.id) as { maxSeq: number }).maxSeq + 1);
-        const createdAt = now();
-        const insert = database.prepare(`
-          INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, waitlist_seq, reason_code, created_at, updated_at)
-          VALUES (@activityId, @userId, @status, @waitlistSeq, @reasonCode, @createdAt, @updatedAt)
-        `).run({
-          activityId: activity.id,
-          userId: user.id,
-          status,
-          waitlistSeq,
-          reasonCode: status,
-          createdAt,
-          updatedAt: createdAt,
-        });
-        const validCountSnapshot = admitted ? validCount.count + 1 : validCount.count;
-        database.prepare(`
-          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
-          VALUES (@activityId, @userId, 'REGISTER', @reasonCode, @capacity, @validCount, @waitlistSeq, @createdAt)
-        `).run({
-          activityId: activity.id,
-          userId: user.id,
-          reasonCode: status,
-          capacity: activity.capacity,
-          validCount: validCountSnapshot,
-          waitlistSeq,
-          createdAt,
-        });
-        return {
-          registrationId: Number(insert.lastInsertRowid),
-          reasonCode: status,
-          waitlistSeq,
-          capacitySnapshot: activity.capacity,
-          validCountSnapshot,
-        };
-      });
-      return response.status(201).json(result);
-    } catch (cause) {
-      return sendDomainError(response, cause);
-    }
   });
 
   app.post('/api/registrations', (request, response) => {
@@ -384,6 +472,15 @@ export function createApp(database: Database.Database, options: {
   app.get('/api/activities/:id/waitlist', (request, response) => {
     const rows = database.prepare("SELECT * FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED' ORDER BY waitlist_seq").all(idFrom(request)) as RegistrationRow[];
     return response.json({ items: rows.map(toRegistrationResponse), total: rows.length });
+  });
+
+  app.use((cause: unknown, _request: Request, response: Response, next: NextFunction) => {
+    if (response.headersSent) return next(cause);
+    if (isBodyParserClientError(cause)) {
+      error(response, 400, 'INVALID_INPUT', '请求体无效');
+      return;
+    }
+    error(response, 500, 'INTERNAL_ERROR', '服务端异常');
   });
 
   return app;
