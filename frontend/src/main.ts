@@ -1,4 +1,6 @@
 import { createApp } from 'vue';
-import ActivityApp from './ActivityApp.vue';
+import AppRoot from './AppRoot.vue';
+import router from './router';
+import './styles/index.css';
 
-createApp(ActivityApp).mount('#app');
+createApp(AppRoot).use(router).mount('#app');

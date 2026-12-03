@@ -1,4 +1,4 @@
-> 文档版本：v1.0.5
+> 文档版本：v1.0.6
 > 最后更新：2026-11-30
 > 作者 / 责任人：项目组
 > 状态：评审中
@@ -21,6 +21,7 @@
 | AI-005 | 2026-11-30 | 项目组 | Issue #4 前端 | 建立活动列表、筛选、详情、报名入口与状态展示 | `npm test`、`npm run lint`、前端 build 通过；API-006、API-007、API-008 对齐；不在前端实现名额判定；`npm run dev` 双服务启动 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `frontend/src/`、`frontend/tests/`、`scripts/dev.js`、前端工作区配置 | Vitest 组件测试、`vue-tsc`、Vite build、ESLint、根门禁、Windows 本地 smoke test；backend 3000 与 Vite 5173 均 ready | 采纳 | 报名按钮只调用后端 API-008 并展示 `ADMITTED`/`WAITLISTED` 等理由码；确认字段只做前端校验，名额决策留在后端 | 01129df、c22cb88、PR #22 |
 | AI-006 | 2026-11-30 | 项目组 | AI 过程记录 | 提供一条可供全组照抄的 AI 使用记录样例，并处理 Issue #6 指定编号与现有编号冲突 | 12 列全部填写；三态必填；关联具体 commit；格式与 AI-001 至 AI-005 一致 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `docs/demo/ai-output/AI-006-output.md`、本条记录详情 | 表头与单元格逐项检查；编号唯一性检查；commit 与 `git show` 核对；`git diff --check` | 改写 | Issue #6 原要求使用 AI-004，但 AI-004 已被 Issue #1 使用；按 `AGENTS.md` 唯一编号规则改用下一可用编号 AI-006 | 0ea035d、bdee31a、PR #24 |
 | AI-007 | 2026-11-30 | 项目组 | 仓库配置 | Issue 评论"认领"后自动把首位认领者设为 Assignee | 仅 created 事件、非 PR、非 Bot、认领评论触发；已有 Assignee 或并发重复认领不覆盖；7 条单元测试通过 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | `.github/workflows/auto-assign.yml`、`scripts/auto-assign.js`、`scripts/auto-assign.test.js` | `node --test scripts/auto-assign.test.js`；`npm test`；`git diff --check` | 采纳 | 按仓库既有"评论认领并设为 Assignee"约定实现，不新增人工操作步骤 | 90618a0、PR #26（远端端到端验证 issue #27） |
+| AI-008 | 2026-12-03 | 项目组 | 前端设计系统与骨架 | 建立深色极客风设计系统规范、Tailwind 设计令牌、全局 Layout、基于角色的路由守卫与菜单渲染、注册状态徽章组件 | 设计令牌落在 4/8px 网格；等宽字体应用于活动 ID/状态码/理由码；三种角色路由按 meta.roles 守卫，无权限菜单项用条件渲染从 DOM 移除而非 disabled；StatusBadge 区分 ADMITTED/WAITLISTED/CANCELLED；不实现名额判定与递补；不破坏既有 ActivityApp 测试 | Claude Code / 会话模型（标识见 OPEN-004） | docs/design.md、frontend/src/styles/index.css、frontend/src/auth/、frontend/src/router/、frontend/src/layout/、frontend/src/components/、frontend/src/views/、frontend/{vite.config.ts,index.html,package.json,src/main.ts} | 待人工执行：npm install 后 npm run lint / npm test / npm run build（Bash 被当前权限模式禁用，AI 未运行、未声称通过） | 待人工判定 | 三态与关联提交由人核验后填写（AGENTS.md §2 决定采纳/改写/拒绝属于人工） | 待提交 |
 
 ## 3. AI-001 详情
 
@@ -206,6 +207,7 @@ CI: All jobs have failed
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.6 | 2026-12-03 | 新增 AI-008 前端设计系统与骨架记录（三态与关联提交待人工核验后回填） | 项目组 | — |
 | v1.0.4 | 2026-11-30 | AI 使用记录从简：移除逐字原始输出与截图必填，改为记录任务、工具、输入输出位置、三态、关联提交；示例去除拒绝项重复字段 | 项目组 | — |
 | v1.0.3 | 2026-11-29 | "AI 交互账本"更名为"AI 使用记录"，文件重命名为 `ai-usage-record.md` | 项目组 | — |
 | v1.0.2 | 2026-11-29 | 追加 AI-003 失败与纠偏记录 | 项目组 | — |
