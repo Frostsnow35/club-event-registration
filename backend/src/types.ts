@@ -37,20 +37,25 @@ export interface RegistrationRow {
   updated_at: string;
 }
 
+import { deriveActivityStatus, parseChinaDateTimeMs } from './time.js';
+
 export type DerivedStatus = 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'CANCELLED';
+
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+// 活动时间按东八区约定写入，Date.toISOString() 返回 UTC，需要显式偏移后再格式化。
+export const formatShanghaiNow = () => new Date(Date.now() + SHANGHAI_OFFSET_MS)
+  .toISOString().replace('T', ' ').slice(0, 19);
 
 export function toActivityResponse(
   row: ActivityRow,
-  counts: { validCount: number; waitlistCount: number } = { validCount: 0, waitlistCount: 0 },
+  counts: { validCount: number; waitlistCount: number; now?: string } = { validCount: 0, waitlistCount: 0 },
 ) {
-  const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-  const derivedStatus: DerivedStatus = row.status === 'CANCELLED'
-    ? 'CANCELLED'
-    : now < row.registration_start
-      ? 'REGISTRATION_CLOSED'
-      : now > row.registration_end
-        ? 'REGISTRATION_CLOSED'
-        : 'REGISTRATION_OPEN';
+  const now = counts.now ?? formatShanghaiNow();
+  const instantMs = parseChinaDateTimeMs(now);
+  const derivedStatus: DerivedStatus = instantMs === null
+    ? 'REGISTRATION_CLOSED'
+    : deriveActivityStatus(row, new Date(instantMs));
   return {
     id: row.id,
     clubId: row.club_id,

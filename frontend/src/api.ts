@@ -17,8 +17,11 @@ export interface Activity {
 }
 
 export interface RegistrationResult {
+  registrationId: number;
   reasonCode: string;
   waitlistSeq?: number | null;
+  capacitySnapshot: number;
+  validCountSnapshot: number;
 }
 
 /** API-003 创建社团并指派管理员（系统管理员）。 */
@@ -73,36 +76,37 @@ export interface AuditLogQuery {
  * 视图层拿到 `ApiError.code` 后必须原样展示，不能只提示“请求失败”。
  */
 export class ApiError extends Error {
-  readonly code: string;
   readonly status: number;
+  readonly code: string;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+  ) {
     super(message);
     this.name = 'ApiError';
-    this.code = code;
     this.status = status;
+    this.code = code;
   }
 }
 
 async function request<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const response = init ? await fetch(input, init) : await fetch(input);
+  const payload = await response.json().catch(() => undefined) as {
+    error?: { code?: string; message?: string }
+  } | undefined;
+
   if (!response.ok) {
-    // 从后端错误体里剥离出原始错误码；解析失败（如网关 404/501 返回非 JSON）时保留状态码兜底文案。
-    let code = 'REQUEST_FAILED';
-    let message = `请求失败（${response.status}）`;
-    try {
-      const body = (await response.json()) as { error?: { code?: unknown; message?: unknown } };
-      if (body && body.error) {
-        if (typeof body.error.code === 'string' && body.error.code !== '') code = body.error.code;
-        if (typeof body.error.message === 'string' && body.error.message !== '') message = body.error.message;
-      }
-    } catch {
-      // 忽略非 JSON 错误体，保留兜底文案。
-    }
-    throw new ApiError(code, message, response.status);
+    throw new ApiError(
+      response.status,
+      payload?.error?.code ?? 'REQUEST_FAILED',
+      payload?.error?.message ?? `请求失败（${response.status}）`,
+    );
   }
-  return response.json() as Promise<T>;
+  return payload as T;
 }
+
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
@@ -125,9 +129,13 @@ export function listActivities(query: ActivityListQuery = {}): Promise<ListRespo
 }
 
 export function registerForActivity(activityId: number): Promise<RegistrationResult> {
+  const userId = import.meta.env.VITE_DEV_USER_ID ?? '1';
   return request<RegistrationResult>(`/api/activities/${activityId}/registrations`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer user-${userId}`,
+    },
     body: JSON.stringify({}),
   });
 }

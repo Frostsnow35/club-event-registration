@@ -29,7 +29,7 @@
 
 ## 3. 本地启动
 
-M1 前后端骨架已落地。根命令 `npm run dev` 会并行启动 Express 后端（`http://localhost:3000`）与 Vite 前端（`http://localhost:5173`）；`npm run seed` 初始化 SQLite 表结构。
+前后端骨架与报名名额引擎已落地。根命令 `npm run dev` 会并行启动 Express 后端（`http://localhost:3000`）与 Vite 前端（`http://localhost:5173`）；非生产环境执行 `npm run seed` 初始化 SQLite 表结构并创建开发学生账号 `dev-student`（ID 1），前端通过根目录 `.env` 中的 `VITE_DEV_USER_ID` 选择本地开发身份。生产模式不会创建开发账号，也不接受开发身份 token。
 
 ````bash
 git clone https://github.com/Frostsnow35/club-event-registration.git
@@ -44,8 +44,17 @@ npm run dev
 ````bash
 npm test
 npm run lint
+npm run typecheck --workspace backend
 npm run build --workspace frontend
 ````
+
+`npm run seed` 除开发学生 `dev-student`（ID 1）外，还幂等写入三个本地演示账号（密码取自 `SEED_PASSWORD`，默认 `dev_only_password`；生产环境必须显式设置）：
+
+| 账号 | 角色 | 说明 |
+|---|---|---|
+| `sysadmin` | 系统管理员 | 建社团、指派管理员、查审计 |
+| `clubadmin` | 社团管理员 | 建活动、发布、导出名单 |
+| `student01` | 学生 | 学号 `2027010101`，报名与退报 |
 
 ## 4. 目录结构
 

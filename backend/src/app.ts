@@ -1,10 +1,17 @@
-import express, { type Request, type Response } from 'express';
+import { Buffer } from 'node:buffer';
+import { TextDecoder } from 'node:util';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { MAX_SAFE_WAITLIST_SEQ } from './db.js';
+import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } from './time.js';
+import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { createAuthRouter } from './auth/auth-router.js';
+import { createAuthorizer, type Identity } from './auth/authorize.js';
+import { resolveAdminSignup, resolveJwtConfig } from './auth/config.js';
+import type { JwtConfig } from './auth/jwt.js';
 
-const DATETIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
-const dateTime = z.string().regex(DATETIME, '时间格式须为 YYYY-MM-DD HH:mm:ss');
+const dateTime = z.string().refine(isValidChinaDateTime, '时间必须是合法的 YYYY-MM-DD HH:mm:ss');
 
 const activitySchema = z.object({
   clubId: z.number().int(),
@@ -28,14 +35,220 @@ const registrationSchema = z.object({
   reasonCode: z.string().min(1),
 });
 const registrationPatchSchema = registrationSchema.partial().omit({ activityId: true, userId: true });
+const STRUCTURED_JSON_MEDIA_TYPE = /^application\/[a-z0-9!#$&^_.+-]+\+json$/;
+const POSITIVE_SAFE_INTEGER_ID = /^[1-9]\d*$/;
 
-const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
+type Clock = () => string;
+
+function isAcceptedJsonContentType(value: string | undefined): boolean {
+  if (!value) return false;
+  const parts = value.split(';');
+  const essence = parts[0]?.trim().toLowerCase();
+  if (essence !== 'application/json' && !STRUCTURED_JSON_MEDIA_TYPE.test(essence ?? '')) return false;
+  for (const parameter of parts.slice(1)) {
+    const equal = parameter.indexOf('=');
+    if (equal <= 0) return false;
+    const key = parameter.slice(0, equal).trim().toLowerCase();
+    const raw = parameter.slice(equal + 1).trim();
+    const unquoted = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).trim() : raw;
+    if (!unquoted || (key === 'charset' && unquoted.toLowerCase() !== 'utf-8')) return false;
+  }
+  return true;
+}
+
+function parseRegistrationBody(request: Request): Record<string, never> | null {
+  if (!Buffer.isBuffer(request.body)) return null;
+  if (request.body.length === 0) return {};
+  if (!isAcceptedJsonContentType(request.get('content-type'))) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(request.body));
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || Object.getOwnPropertyNames(parsed).length > 0) {
+    return null;
+  }
+  return parsed as Record<string, never>;
+}
+
+function isBodyParserClientError(cause: unknown): boolean {
+  if (typeof cause !== 'object' || cause === null) return false;
+  const type = (cause as { type?: unknown }).type;
+  return typeof type === 'string' && new Set([
+    'entity.too.large',
+    'encoding.unsupported',
+    'charset.unsupported',
+    'encoding.invalid',
+    'entity.parse.failed',
+    'request.aborted',
+    'request.size.invalid',
+  ]).has(type);
+}
+
+class DomainError extends Error {
+  constructor(
+    public readonly status: 400 | 401 | 403 | 404 | 409,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 const error = (response: Response, status: number, code: string, message: string) => response.status(status).json({ error: { code, message } });
 const idFrom = (request: Request) => Number(request.params.id);
 
-export function createApp(database: Database.Database) {
+function runImmediateTransaction<T>(database: Database.Database, operation: () => T): T {
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const result = operation();
+    database.exec('COMMIT');
+    return result;
+  } catch (cause) {
+    try {
+      database.exec('ROLLBACK');
+    } catch {
+      // Preserve the original transaction error.
+    }
+    throw cause;
+  }
+}
+
+function identityOf(response: Response): Identity {
+  return response.locals.auth as Identity;
+}
+
+/** 社团归属校验：系统管理员放行，其余要求是该社团的 admin_user_id。 */
+function managesClub(database: Database.Database, identity: Identity, clubId: number): boolean {
+  if (identity.role === 'SYS_ADMIN') return true;
+  const club = database.prepare('SELECT admin_user_id FROM TBL_CLUB WHERE id = ?')
+    .get(clubId) as { admin_user_id: number } | undefined;
+  return club !== undefined && club.admin_user_id === identity.id;
+}
+
+function sendDomainError(response: Response, cause: unknown) {
+  if (cause instanceof DomainError) return error(response, cause.status, cause.code, cause.message);
+  const message = cause instanceof Error ? cause.message : '';
+  if (message.includes('UNIQUE')) return error(response, 409, 'DUPLICATE', '报名记录已存在');
+  if (message.includes('FOREIGN KEY')) return error(response, 404, 'NOT_FOUND', '活动或用户不存在');
+  return error(response, 500, 'INTERNAL_ERROR', '服务端异常');
+}
+
+export function createApp(database: Database.Database, options: {
+  now?: Clock;
+  allowDevelopmentAuth?: boolean;
+  allowSkeletonRegistrationWrites?: boolean;
+  /** 不传则按环境变量解析；测试可注入固定密钥与有效期。 */
+  jwt?: JwtConfig;
+  allowAdminSignup?: boolean;
+} = {}) {
   const app = express();
-  app.use(express.json());
+  const now: Clock = options.now ?? formatShanghaiNow;
+  const allowDevelopmentAuth = options.allowDevelopmentAuth ?? process.env.NODE_ENV !== 'production';
+  const allowSkeletonRegistrationWrites = options.allowSkeletonRegistrationWrites ?? process.env.NODE_ENV !== 'production';
+
+  const registrationRawBodyParser = express.raw({
+    type: () => true,
+    limit: '100kb',
+    inflate: false,
+  });
+
+  app.use('/api', createAuthorizer({
+    database,
+    jwt: options.jwt ?? resolveJwtConfig(process.env),
+    allowDevelopmentAuth,
+    allowDevelopmentSkeleton: allowSkeletonRegistrationWrites,
+  }));
+
+  app.post(
+    '/api/activities/:id/registrations',
+    registrationRawBodyParser,
+    (request, response) => {
+      try {
+        const user = identityOf(response);
+        const rawId = request.params.id;
+        if (!POSITIVE_SAFE_INTEGER_ID.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
+          return error(response, 400, 'INVALID_INPUT', '活动编号无效');
+        }
+        const body = parseRegistrationBody(request);
+        if (body === null) return error(response, 400, 'INVALID_INPUT', '请求体须为空 JSON 对象');
+
+        const result = runImmediateTransaction(database, () => {
+          const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(Number(rawId)) as ActivityRow | undefined;
+          if (!activity) throw new DomainError(404, 'NOT_FOUND', '活动不存在');
+          const timestamp = now();
+          const instantMs = parseChinaDateTimeMs(timestamp);
+          if (instantMs === null || !isRegistrationWindowOpen(activity, new Date(instantMs))) {
+            throw new DomainError(409, 'CLOSED', '活动当前不在报名窗口');
+          }
+
+          const duplicate = database.prepare('SELECT id FROM TBL_REGISTRATION WHERE activity_id = ? AND user_id = ?')
+            .get(activity.id, user.id) as { id: number } | undefined;
+          if (duplicate) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
+
+          const validCount = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+            .get(activity.id) as { count: number };
+          const admitted = validCount.count < activity.capacity;
+          const status = admitted ? 'ADMITTED' : 'WAITLISTED';
+          const waitlistSeq = admitted
+            ? null
+            : ((database.prepare('SELECT MAX(waitlist_seq) AS maxSeq FROM TBL_REGISTRATION WHERE activity_id = ? AND waitlist_seq IS NOT NULL')
+              .get(activity.id) as { maxSeq: number | null }).maxSeq ?? 0) + 1;
+          if (waitlistSeq !== null && waitlistSeq > MAX_SAFE_WAITLIST_SEQ) {
+            throw new Error('Waitlist sequence reached safe integer limit');
+          }
+          const insert = database.prepare(`
+            INSERT INTO TBL_REGISTRATION (activity_id, user_id, status, waitlist_seq, reason_code, created_at, updated_at)
+            VALUES (@activityId, @userId, @status, @waitlistSeq, @reasonCode, @createdAt, @updatedAt)
+            ON CONFLICT (activity_id, user_id) DO NOTHING
+          `).run({
+            activityId: activity.id,
+            userId: user.id,
+            status,
+            waitlistSeq,
+            reasonCode: status,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          });
+          if (insert.changes === 0) throw new DomainError(409, 'DUPLICATE', '报名记录已存在');
+
+          const validCountSnapshot = admitted ? validCount.count + 1 : validCount.count;
+          database.prepare(`
+            INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+            VALUES (@activityId, @userId, 'REGISTER', @reasonCode, @capacity, @validCount, @waitlistSeq, @createdAt)
+          `).run({
+            activityId: activity.id,
+            userId: user.id,
+            reasonCode: status,
+            capacity: activity.capacity,
+            validCount: validCountSnapshot,
+            waitlistSeq,
+            createdAt: timestamp,
+          });
+          return {
+            registrationId: Number(insert.lastInsertRowid),
+            reasonCode: status,
+            waitlistSeq,
+            capacitySnapshot: activity.capacity,
+            validCountSnapshot,
+          };
+        });
+        return response.status(201).json(result);
+      } catch (cause) {
+        return sendDomainError(response, cause);
+      }
+    },
+  );
+
+  app.use(express.json({ limit: '100kb', inflate: false }));
+
+  app.use('/api/auth', createAuthRouter({
+    database,
+    jwt: options.jwt ?? resolveJwtConfig(process.env),
+    allowAdminSignup: options.allowAdminSignup ?? resolveAdminSignup(process.env),
+  }));
 
   const activityResponse = (row: ActivityRow) => {
     const counts = database.prepare(`
@@ -47,6 +260,7 @@ export function createApp(database: Database.Database) {
     return toActivityResponse(row, {
       validCount: counts.validCount ?? 0,
       waitlistCount: counts.waitlistCount ?? 0,
+      now: now(),
     });
   };
 
@@ -54,7 +268,14 @@ export function createApp(database: Database.Database) {
     const parsed = activitySchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
     const input = parsed.data;
-    if (input.registrationEnd <= input.registrationStart) return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
+    if (!managesClub(database, identityOf(response), input.clubId)) {
+      return error(response, 403, 'FORBIDDEN', '无权在本社团创建活动');
+    }
+    const startMs = parseChinaDateTimeMs(input.registrationStart);
+    const endMs = parseChinaDateTimeMs(input.registrationEnd);
+    if (startMs === null || endMs === null || endMs <= startMs) {
+      return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
+    }
 
     const result = database.prepare(`
       INSERT INTO TBL_ACTIVITY (club_id, title, capacity, status, registration_start, registration_end, event_start, location, description, created_at)
@@ -82,8 +303,18 @@ export function createApp(database: Database.Database) {
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
     const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权修改其他社团的活动');
+    }
     const { expectedVersion, ...input } = parsed.data;
-    if (input.registrationStart && input.registrationEnd && input.registrationEnd <= input.registrationStart) {
+    if (existing.status === 'PUBLISHED' && input.capacity !== undefined) {
+      return error(response, 409, 'CAPACITY_LOCKED', '活动发布后容量不可修改');
+    }
+    const nextStart = input.registrationStart ?? existing.registration_start;
+    const nextEnd = input.registrationEnd ?? existing.registration_end;
+    const nextStartMs = parseChinaDateTimeMs(nextStart);
+    const nextEndMs = parseChinaDateTimeMs(nextEnd);
+    if (nextStartMs === null || nextEndMs === null || nextEndMs <= nextStartMs) {
       return error(response, 400, 'INVALID_TIME', '报名截止时间必须晚于开始时间');
     }
     const columnMap: Record<string, string> = {
@@ -103,10 +334,28 @@ export function createApp(database: Database.Database) {
     return response.json(activityResponse(row));
   });
 
+  app.post('/api/activities/:id/publish', (request, response) => {
+    const id = idFrom(request);
+    const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow | undefined;
+    if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权发布其他社团的活动');
+    }
+    if (existing.status === 'CANCELLED') return error(response, 409, 'INVALID_STATE', '已取消活动不可发布');
+
+    const result = database.prepare("UPDATE TBL_ACTIVITY SET status = 'PUBLISHED' WHERE id = ? AND status = 'DRAFT'").run(id);
+    if (result.changes === 0) return response.json(activityResponse(existing));
+    const row = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow;
+    return response.json(activityResponse(row));
+  });
+
   app.delete('/api/activities/:id', (request, response) => {
     const id = idFrom(request);
-    const existing = database.prepare('SELECT id FROM TBL_ACTIVITY WHERE id = ?').get(id);
+    const existing = database.prepare('SELECT id, club_id FROM TBL_ACTIVITY WHERE id = ?').get(id) as { id: number; club_id: number } | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权删除其他社团的活动');
+    }
     const refs = database.prepare(`
       SELECT
         (SELECT COUNT(*) FROM TBL_REGISTRATION WHERE activity_id = ?) AS registrations,
@@ -119,9 +368,8 @@ export function createApp(database: Database.Database) {
     return response.status(204).send();
   });
 
-  app.post('/api/activities/:id/registrations', (_request, response) => error(response, 501, 'NOT_IMPLEMENTED', '名额判定与报名事务由后续名额引擎实现'));
-
   app.post('/api/registrations', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const input = parsed.data;
@@ -142,11 +390,13 @@ export function createApp(database: Database.Database) {
   });
 
   app.get('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const row = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
     return row ? response.json(toRegistrationResponse(row)) : error(response, 404, 'NOT_FOUND', '报名记录不存在');
   });
 
   app.patch('/api/registrations/:id', (request, response) => {
+    if (!allowSkeletonRegistrationWrites) return error(response, 404, 'NOT_FOUND', '资源不存在');
     const parsed = registrationPatchSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '报名记录参数无效');
     const existing = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
@@ -167,13 +417,96 @@ export function createApp(database: Database.Database) {
   });
 
   app.delete('/api/registrations/:id', (request, response) => {
-    const result = database.prepare('DELETE FROM TBL_REGISTRATION WHERE id = ?').run(idFrom(request));
-    return result.changes ? response.status(204).send() : error(response, 404, 'NOT_FOUND', '报名记录不存在');
+    try {
+      const user = identityOf(response);
+      const result = runImmediateTransaction(database, () => {
+        const registration = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
+        if (!registration) throw new DomainError(404, 'NOT_FOUND', '报名记录不存在');
+        if (registration.user_id !== user.id) throw new DomainError(403, 'FORBIDDEN', '只能退报本人的报名记录');
+        if (!['ADMITTED', 'WAITLISTED'].includes(registration.status)) {
+          throw new DomainError(409, 'INVALID_STATE', '当前报名状态不可退报');
+        }
+
+        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(registration.activity_id) as ActivityRow;
+        const validBefore = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+          .get(registration.activity_id) as { count: number };
+        const wasAdmitted = registration.status === 'ADMITTED';
+        const withdrawnAt = now();
+        database.prepare(`
+          UPDATE TBL_REGISTRATION
+          SET status = 'WITHDRAWN', waitlist_seq = NULL, reason_code = 'WITHDRAWN', updated_at = @updatedAt
+          WHERE id = @id
+        `).run({ id: registration.id, updatedAt: withdrawnAt });
+        database.prepare(`
+          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+          VALUES (@activityId, @userId, 'WITHDRAW', 'WITHDRAWN', @capacity, @validCount, @waitlistSeq, @createdAt)
+        `).run({
+          activityId: registration.activity_id,
+          userId: registration.user_id,
+          capacity: activity.capacity,
+          validCount: wasAdmitted ? validBefore.count - 1 : validBefore.count,
+          waitlistSeq: registration.waitlist_seq,
+          createdAt: withdrawnAt,
+        });
+
+        let promotedRegistrationId: number | null = null;
+        if (wasAdmitted) {
+          const next = database.prepare(`
+            SELECT * FROM TBL_REGISTRATION
+            WHERE activity_id = ? AND status = 'WAITLISTED'
+            ORDER BY waitlist_seq ASC, id ASC LIMIT 1
+          `).get(registration.activity_id) as RegistrationRow | undefined;
+          if (next) {
+            const promoteAt = now();
+            database.prepare(`
+              UPDATE TBL_REGISTRATION
+              SET status = 'ADMITTED', waitlist_seq = NULL, reason_code = 'PROMOTED', updated_at = @updatedAt
+              WHERE id = @id
+            `).run({ id: next.id, updatedAt: promoteAt });
+            database.prepare(`
+              INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+              VALUES (@activityId, @userId, 'PROMOTE', 'PROMOTED', @capacity, @validCount, @waitlistSeq, @createdAt)
+            `).run({
+              activityId: registration.activity_id,
+              userId: next.user_id,
+              capacity: activity.capacity,
+              validCount: validBefore.count,
+              waitlistSeq: next.waitlist_seq,
+              createdAt: promoteAt,
+            });
+            promotedRegistrationId = next.id;
+          }
+        }
+        return {
+          registrationId: registration.id,
+          status: 'WITHDRAWN',
+          promotedRegistrationId,
+          reasonCode: promotedRegistrationId === null ? 'WITHDRAWN' : 'PROMOTED',
+        };
+      });
+      return response.json(result);
+    } catch (cause) {
+      return sendDomainError(response, cause);
+    }
   });
 
   app.get('/api/activities/:id/waitlist', (request, response) => {
+    const activity = database.prepare('SELECT club_id FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as { club_id: number } | undefined;
+    if (!activity) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), activity.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权查看其他社团的候补队列');
+    }
     const rows = database.prepare("SELECT * FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED' ORDER BY waitlist_seq").all(idFrom(request)) as RegistrationRow[];
     return response.json({ items: rows.map(toRegistrationResponse), total: rows.length });
+  });
+
+  app.use((cause: unknown, _request: Request, response: Response, next: NextFunction) => {
+    if (response.headersSent) return next(cause);
+    if (isBodyParserClientError(cause)) {
+      error(response, 400, 'INVALID_INPUT', '请求体无效');
+      return;
+    }
+    error(response, 500, 'INTERNAL_ERROR', '服务端异常');
   });
 
   return app;

@@ -1,0 +1,101 @@
+# Issue #8 认证闭环验证输出
+
+- 日期：2026-12-04（东八区，rebase 到最新 main 后复跑）
+- 分支：`issue/8-auth-login`，基线 `main@c428014`（含 #29 报名引擎加固、#30 并发报名、#32 活动发布）
+- 环境：Windows 11 / Node v24.17.0 / npm workspaces / better-sqlite3 本地编译
+
+## 1. 全量门禁 `npm test`
+
+````text
+> node --test scripts/auto-assign.test.js && node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test
+
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+
+> backend: vitest run
+ ✓ tests/auth-config.test.ts (5 tests)
+ ✓ tests/jwt.test.ts (8 tests)
+ ✓ tests/backend-skeleton.test.ts (6 tests)
+ ✓ tests/registration-engine.test.ts (11 tests)
+ ✓ tests/registration-request.test.ts (…)
+ ✓ tests/registration-lock.test.ts (2 tests)
+ ✓ tests/time-validation.test.ts (…)
+ ✓ tests/db-migration.test.ts (…)
+ ✓ tests/auth.test.ts (7 tests)
+ Test Files  9 passed (9)
+      Tests  53 passed (53)
+
+> frontend: vitest run
+ ✓ tests/dev-config.test.ts (2 tests)
+ ✓ tests/activity-app.test.ts (3 tests)
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+````
+
+main 上原有 33 条后端用例（#29 合并后）全部保持通过，新增 20 条认证用例，合计 53 条。
+
+## 2. AC-001 对应用例
+
+| 验收点 | 用例 | 结果 |
+|---|---|---|
+| 三种角色各注册一个账号 | `auth.test.ts > 三种角色各注册一个账号，密码以 bcrypt cost 12 落库且不含明文` | 通过 |
+| `password_hash` 为 bcrypt 串、不含明文 | 同上：匹配 `$2[aby]$12$` 且长度 60，断言不含原始密码 | 通过 |
+| 登录返回可校验 JWT | `auth.test.ts > 登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒` | 通过 |
+| 重复用户名 400 | `auth.test.ts > 重复用户名返回 400 DUPLICATE_USERNAME` | 通过 |
+| 错误密码 401 | `auth.test.ts > 密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS` | 通过 |
+| 生产禁自助注册管理员 | `auth.test.ts > 生产模式默认拒绝自助注册管理员账号` | 通过 |
+| 过期、篡改、alg=none 被拒 | `jwt.test.ts` 8 条 | 通过 |
+| 生产缺密钥启动失败 | `auth-config.test.ts` 5 条 | 通过 |
+
+## 3. 静态检查
+
+````text
+> npm run lint
+（后端与前端均无输出，0 error 0 warning）
+
+> npm run typecheck --workspace backend  # tsc --noEmit
+（无输出，0 error）
+````
+
+## 4. 种子账号
+
+````text
+> DATABASE_PATH=data/seed-check.db npm run seed --workspace backend
+seeded account: sysadmin (SYS_ADMIN)
+seeded account: clubadmin (CLUB_ADMIN)
+seeded account: student01 (STUDENT)
+database schema initialized at data/seed-check.db; seeded 3 account(s)
+
+# 第二次执行（幂等）
+skip existing account: sysadmin (SYS_ADMIN)
+skip existing account: clubadmin (CLUB_ADMIN)
+skip existing account: student01 (STUDENT)
+database schema initialized at data/seed-check.db; seeded 0 account(s)
+````
+
+库内四行（`id=1` 为 Issue #5 的开发态身份，保留不变）：
+
+````json
+[{"id":1,"username":"dev-student","role":"STUDENT","p":"not-a-l","len":20},
+ {"id":2,"username":"sysadmin","role":"SYS_ADMIN","p":"$2a$12$","len":60},
+ {"id":3,"username":"clubadmin","role":"CLUB_ADMIN","p":"$2a$12$","len":60},
+ {"id":4,"username":"student01","role":"STUDENT","p":"$2a$12$","len":60}]
+````
+
+## 5. 真实进程冒烟（tsx src/server.ts，PORT=3999）
+
+````text
+server: backend listening on http://localhost:3999
+
+POST /api/auth/register  → {"id":5,"username":"student02","role":"STUDENT"}
+POST /api/auth/login     → role=STUDENT expiresIn=3600 tokenLen=192
+POST /api/auth/login（错误密码）→ {"error":{"code":"INVALID_CREDENTIALS","message":"用户名或密码错误"}} [HTTP 401]
+````
+
+## 6. 未执行项
+
+| 项 | 原因 |
+|---|---|
+| GitHub Actions `verify` | rebase 后由远端重新触发，结果见 PR #34 |
+| 前端手工走查 | #8 未改动前端，仅验证既有前端测试 5/5 通过 |

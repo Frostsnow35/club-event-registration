@@ -1,5 +1,5 @@
-> 文档版本：v1.0.2
-> 最后更新：2026-11-30
+> 文档版本：v1.0.3
+> 最后更新：2026-12-03
 > 作者 / 责任人：项目组
 > 状态：已基线
 > 关联文档：AGENTS.md、docs/review-checklist.md
@@ -46,7 +46,7 @@
 
 ## 4. 提交规范
 
-格式：`<type>(<scope>): <subject>`，正文可写 `ai-ref` 与 `Closes`。
+格式：`<type>(<scope>): <subject>`，正文可写 `Closes`。
 
 | type | 含义 |
 |---|---|
@@ -81,7 +81,7 @@ subject 使用祈使句，不写句号。示例见 `AGENTS.md` 第 7 节。
 | 自批处理 | GitHub 不计作者自己的批准；`@Frostsnow35` 自己开的 PR 由管理员直接合并，或另请一名协作者批准 |
 | 未解决评论 | 0 条 |
 | 需求对齐 | 与 Issue 验收标准逐条对应 |
-| AI 使用记录 | `ai-ref` 在使用记录中存在且三态已填 |
+| AI 使用记录 | PR 描述已列出本次 `AI-NNN` 编号且使用记录三态已填 |
 | 文档同步 | 涉及需求、接口、表结构时对应文档已更新 |
 
 评审人按 `docs/review-checklist.md` 执行，不凭印象批准。
@@ -90,7 +90,7 @@ subject 使用祈使句，不写句号。示例见 `AGENTS.md` 第 7 节。
 
 | 场景 | 处理 |
 |---|---|
-| 正常合并 | 使用 merge commit，保留逐提交 `ai-ref` |
+| 正常合并 | 使用 merge commit |
 | 落后于 main | `git fetch origin && git rebase origin/main`，不合并提交 |
 | 冲突 | 在分支内解决，复跑测试后再请求评审 |
 | 禁止 | 对 `main` 使用 force push；跳过测试合并 |
@@ -108,7 +108,7 @@ subject 使用祈使句，不写句号。示例见 `AGENTS.md` 第 7 节。
 ## 9. 提交前检查清单
 
 - [ ] 分支名带 Issue 编号
-- [ ] 提交信息符合规范且带 `ai-ref`
+- [ ] 提交信息符合规范
 - [ ] PR 描述含 `Closes #<编号>`
 - [ ] 四类标签齐全
 - [ ] 测试与 lint 通过

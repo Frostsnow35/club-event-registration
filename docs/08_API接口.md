@@ -1,5 +1,5 @@
-> 文档版本：v1.0.0
-> 最后更新：2026-11-29
+> 文档版本：v1.1.0
+> 最后更新：2026-12-03
 > 作者 / 责任人：项目组
 > 状态：已基线
 > 关联文档：02_系统设计.md、07_数据库设计.md
@@ -12,8 +12,8 @@
 |---|---|
 | Base URL | `http://localhost:3000/api` |
 | 请求格式 | `application/json` |
-| 认证 | `Authorization: Bearer <token>` |
-| 时间格式 | `YYYY-MM-DD HH:mm:ss`，东八区 |
+| 认证 | `Authorization: Bearer <JWT>`；非生产环境额外兼容开发态 `Bearer user-<id>` |
+| 时间格式 | `YYYY-MM-DD HH:mm:ss`，东八区；服务端默认时钟按东八区生成，注入时钟用于固定边界测试 |
 | 分页 | `page` 从 1 起，`pageSize` 取 1–100 |
 
 ## 2. 错误响应
@@ -27,6 +27,26 @@
   }
 }
 ````
+
+### 2.1 认证与校验错误码
+
+| 码 | HTTP | 触发条件 |
+|---|---|---|
+| `INVALID_INPUT` | 400 | 请求体字段缺失、类型或格式不符 |
+| `DUPLICATE_USERNAME` | 400 | 注册时用户名已存在 |
+| `INVALID_CREDENTIALS` | 401 | 登录时用户名不存在或密码错误（不区分两者，避免用户名枚举） |
+| `UNAUTHENTICATED` | 401 | 缺失、过期或被篡改的访问令牌 |
+| `FORBIDDEN` | 403 | 角色或本人校验失败 |
+
+### 2.2 鉴权失败与默认拒绝
+
+| 场景 | HTTP | `error.code` |
+|---|---|---|
+| 缺失、无效或过期的访问令牌 | 401 | `UNAUTHENTICATED` |
+| 角色不足、跨社团、非本人操作 | 403 | `FORBIDDEN` |
+| 未在权限矩阵中声明的端点 | 404 | `NOT_FOUND` |
+
+端点权限矩阵见 `backend/src/auth/policy.ts`；未声明端点一律在鉴权层返回 404，不做“默认放行”。
 
 ## 3. 接口清单
 
@@ -45,7 +65,7 @@
 | API-011 | GET | `/activities/:id/roster` | 社团管理员 | 名单导出数据 |
 | API-012 | GET | `/audit-logs` | 系统管理员 | 审计日志查询 |
 | API-013 | POST | `/registrations` | 内部骨架 | 按显式状态创建报名记录，不做名额判定 |
-| API-014 | GET/PATCH/DELETE | `/registrations/:id` | 内部骨架 | 报名记录 CRUD |
+| API-014 | GET/PATCH | `/registrations/:id` | 内部骨架 | 非生产环境报名记录查询与修改；生产禁用骨架 CRUD，退报统一走 API-009 |
 | API-015 | GET | `/activities/:id/waitlist` | 社团管理员 | 查询 `WAITLISTED` 记录 |
 
 ## 4. 接口详情
@@ -75,6 +95,19 @@
 }
 ````
 
+字段约束：`username` 3–32 位字母、数字或下划线；`password` 至少 8 字符且不超过 72 字节；`role` 取 `STUDENT` / `CLUB_ADMIN` / `SYS_ADMIN`；`studentNo` 可选，6–20 位数字。
+
+状态码：
+
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `201` | 注册成功 | — |
+| `400` | 字段缺失或格式不符 | `INVALID_INPUT` |
+| `400` | 用户名已存在 | `DUPLICATE_USERNAME` |
+| `403` | 生产环境自助注册管理员账号 | `FORBIDDEN` |
+
+说明：`NODE_ENV=production` 时默认只允许注册 `STUDENT`；本地演示需要注册管理员时显式设置 `ALLOW_ADMIN_SIGNUP=true`。
+
 ### API-002 登录
 
 请求：
@@ -95,6 +128,16 @@
   "expiresIn": 3600
 }
 ````
+
+状态码：
+
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `200` | 登录成功 | — |
+| `400` | 用户名或密码为空 | `INVALID_INPUT` |
+| `401` | 用户名不存在或密码错误 | `INVALID_CREDENTIALS` |
+
+`token` 为 HS256 JWT，claims 含 `sub`（用户 ID）、`username`、`role`、`iat`、`exp`；默认有效期 3600 秒，可用 `JWT_EXPIRES_IN` 调整，密钥由 `JWT_SECRET` 提供。
 
 ### API-003 创建社团
 
@@ -152,11 +195,14 @@
 {
   "id": 12,
   "status": "PUBLISHED",
+  "derivedStatus": "REGISTRATION_OPEN",
   "capacity": 10
 }
 ````
 
-发布后修改容量返回 `CAPACITY_LOCKED`。
+只有 `DRAFT` 活动可以首次发布；重复发布返回当前状态，属于幂等操作。已取消活动返回 `409 INVALID_STATE`，不存在的活动返回 `404 NOT_FOUND`。
+
+发布后修改容量返回 `409 CAPACITY_LOCKED`，容量保持原值；其他字段仍可修改。发布动作不写审计日志，当前审计动作集合仅含 `REGISTER`、`WITHDRAW`、`PROMOTE`、`CANCEL`。
 
 ### API-006 活动列表
 
@@ -197,7 +243,7 @@
 
 ### API-008 报名
 
-请求体为空，用户身份来自 token。响应 `201`：
+请求体必须为空对象，用户身份来自 `Authorization: Bearer <token>`。服务端只从 token 解析用户，不接受客户端提交 `userId`、`status` 或 `waitlistSeq`。认证在读取请求体前执行，未认证请求优先返回 `401 AUTH_REQUIRED`。请求体必须为空 JSON 对象 `{}`；非空请求体必须使用 `application/json` 或 `application/*+json`，字符集为 UTF-8，大小不超过 100KB，禁止压缩编码。响应 `201`：
 
 前端在提交前要求用户确认活动时间、地点和报名规则；确认字段只用于前端校验，提交 API-008 时仍发送空 JSON 对象，不携带名额或候补决策字段。
 
@@ -244,7 +290,7 @@ paths:
 
 ### API-013 报名记录骨架写入
 
-该接口仅用于后端骨架的资源 CRUD 和测试数据写入。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务。
+该接口仅用于非生产环境的后端骨架资源 CRUD 和测试数据写入，不是学生业务报名入口。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务；学生报名统一使用 API-008。生产环境禁用 `/api/registrations` 骨架 CRUD，避免绕过认证与名额引擎；退报统一使用 API-009。
 
 请求：
 
@@ -260,7 +306,7 @@ paths:
 
 响应 `201`：返回 `id`、`activityId`、`userId`、`status`、`waitlistSeq`、`reasonCode`、`createdAt`、`updatedAt`。
 
-业务报名入口 API-008 在名额引擎落地前返回 `501 NOT_IMPLEMENTED`，响应示例见本节“ M1 后端骨架边界”。
+业务报名入口 API-008 已由名额引擎实现：活动必须为 `PUBLISHED` 且当前时间位于报名窗口内；窗口按东八区严格日历时间解析，采用 `registration_start <= instant < registration_end`；容量未满返回 `ADMITTED`，满额返回 `WAITLISTED` 并从该活动全部历史非空候补序号的最大值递增，退出、递补和取消后的序号不复用；重复报名返回 `409 DUPLICATE`，关闭窗口返回 `409 CLOSED`。
 
 ### API-010 取消活动
 
@@ -320,27 +366,23 @@ paths:
 | `409` | 业务冲突，如 `DUPLICATE`、`CLOSED`、`CAPACITY_LOCKED` |
 | `500` | 服务端异常，响应中只写通用描述 |
 
-## 6. M1 后端骨架边界
+## 6. 本地开发与并发实现边界
 
-Issue #1 只提供活动、报名记录与候补查询的数据访问和接口骨架。报名创建接口 `POST /activities/:id/registrations` 暂返回 `501 NOT_IMPLEMENTED`，名额判定、候补序号分配、递补顺序和事务边界由后续名额引擎 Issue 按人工确认的业务规则实现；本阶段不对这些规则做应用层推断。
+非生产环境的本地开发身份使用 `Authorization: Bearer user-<userId>`，服务端查询 `TBL_USER` 校验用户存在并要求角色为 `STUDENT`；前端从仓库根 `.env` 的 `VITE_DEV_USER_ID` 读取本地开发用户编号。非生产环境执行 `npm run seed` 时会幂等创建 ID 为 1 的 `dev-student` 测试账号。生产模式默认拒绝该开发身份并返回 `401 AUTH_REQUIRED`；正式登录 token 与鉴权中间件不属于本 Issue 范围，部署前必须接入正式认证。
 
-报名记录的候补形态仍使用 `TBL_REGISTRATION.status = WAITLISTED`，候补查询接口为 `GET /activities/:id/waitlist`。活动与报名记录的 CRUD 骨架响应字段沿用本文件既有 camelCase 示例，数据库字段沿用 `docs/07_数据库设计.md` 的 snake_case DDL。
+报名和退报均在 `BEGIN IMMEDIATE` 事务内完成。报名事务在写入前检查活动状态、报名窗口、重复记录和有效报名数，写入报名记录后同步写 `REGISTER` 审计日志；退报事务校验本人身份，更新为 `WITHDRAWN`，并在原事务内按候补序号最小值递补，同时写 `WITHDRAW` 与 `PROMOTE` 审计日志。非生产环境保留 API-013 至 API-014 骨架 CRUD 供测试使用；生产环境关闭 `/api/registrations` 骨架 CRUD，避免绕过业务报名和退报事务。
 
-骨架响应示例：
-
-````json
-{
-  "error": {
-    "code": "NOT_IMPLEMENTED",
-    "message": "名额判定与报名事务由后续名额引擎实现"
-  }
-}
-````
+报名记录的候补形态仍使用 `TBL_REGISTRATION.status = WAITLISTED`，候补查询接口为 `GET /activities/:id/waitlist`。活动与报名记录响应字段沿用本文件既有 camelCase 示例，数据库字段沿用 `docs/07_数据库设计.md` 的 snake_case DDL。
 
 ## 7. 变更记录
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.2.1 | 2026-12-04 | PR #29 合并重建：API-008 严格请求体契约（认证优先、空对象、100KB、UTF-8、禁止压缩），历史候补序号按活动不复用 | 项目组 | — |
+| v1.2.0 | 2026-12-03 | Issue #10：新增 API-005 发布路由，发布后容量锁定与重复发布幂等；PATCH 单字段时间校验修正 | 项目组 | — |
+| v1.1.2 | 2026-12-03 | Issue #5：默认时钟改为东八区，和活动发布时间口径一致，修复报名窗口 8 小时偏移 | 项目组 | — |
+| v1.1.1 | 2026-12-03 | Issue #5：生产环境禁用绕过名额引擎的报名骨架写接口，API-013/014 仅供非生产 CRUD 测试 | 项目组 | — |
+| v1.1.0 | 2026-12-03 | Issue #5：API-008 实现事务报名；API-009 增加本人校验、退报递补与审计；记录本地开发身份边界 | 项目组 | — |
 | v1.0.1 | 2026-11-30 | Issue #1 增加后端 CRUD 骨架边界、报名记录 CRUD 与候补查询接口 | 项目组 | — |
 | v1.0.0 | 2026-11-29 | 初稿：12 个接口与错误码 | 项目组 | — |
 
