@@ -18,8 +18,8 @@ function createFixture(options: { allowDevelopmentAuth?: boolean; allowDevelopme
   const database = new Database(':memory:');
   initializeDatabase(database);
   for (const user of USERS) {
-    database.prepare('INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(user.id, `user${user.id}`, 'unused', user.role, '2026-12-01 00:00:00');
+    database.prepare('INSERT INTO TBL_USER (id, username, role, created_at) VALUES (?, ?, ?, ?)')
+      .run(user.id, `user${user.id}`, user.role, '2026-12-01 00:00:00');
   }
 
   const app = express();

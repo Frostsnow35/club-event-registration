@@ -10,8 +10,8 @@ const ADMIN_AUTH = { Authorization: 'Bearer user-1' };
 function createTestApp(now = '2026-12-03 12:00:00') {
   const database = new Database(':memory:');
   initializeDatabase(database);
-  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'admin', 'hash', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
-  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (2, 'student', 'hash', 'STUDENT', '2026-12-01 09:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (1, 'admin', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (2, 'student', 'STUDENT', '2026-12-01 09:00:00')").run();
   database.prepare("INSERT INTO TBL_CLUB (name, admin_user_id, created_at) VALUES ('测试社团', 1, '2026-12-01 09:00:00')").run();
   return { app: createApp(database, { now: () => now }), database };
 }

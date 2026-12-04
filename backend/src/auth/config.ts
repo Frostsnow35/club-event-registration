@@ -51,3 +51,22 @@ export function resolveAdminSignup(env: NodeJS.ProcessEnv = process.env): boolea
   }
   return env.NODE_ENV !== 'production';
 }
+
+export type VerifyCodeMode = 'console' | 'disabled';
+
+/**
+ * 注册验证码下发模式（Issue #15 / API-016）：
+ * - `console`：开发与测试用，验证码经控制台与响应体 devCode 返回，不接外部短信服务；
+ * - 未配置：生产一律不回显验证码，只写库，外部下发通道由部署方接入；
+ * - 传 `disabled` 等其他值：显式拒绝启动，避免拼错配置静默降级。
+ */
+export function resolveVerifyCodeMode(env: NodeJS.ProcessEnv = process.env): VerifyCodeMode {
+  const mode = env.DEV_VERIFY_CODE_MODE;
+  if (mode === 'console') return 'console';
+  if (mode === 'disabled') return 'disabled';
+  if (mode !== undefined && mode !== '') {
+    throw new Error('DEV_VERIFY_CODE_MODE 只允许 console 或 disabled');
+  }
+  // 未配置时默认：开发回显，生产不回显（外部下发通道由部署方接入）。
+  return env.NODE_ENV === 'production' ? 'disabled' : 'console';
+}

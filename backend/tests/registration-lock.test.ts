@@ -16,7 +16,7 @@ function createFileDatabase() {
   const dbPath = path.join(tempDir, 'registration.db');
   const database = new Database(dbPath);
   initializeDatabase(database);
-  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'student', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (1, 'student', 'STUDENT', '2026-12-01 08:00:00')").run();
   database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (1, 'club', 1, '2026-12-01 08:00:00')").run();
   database.prepare(`
     INSERT INTO TBL_ACTIVITY (id, club_id, title, capacity, status, registration_start, registration_end, event_start, location, created_at)

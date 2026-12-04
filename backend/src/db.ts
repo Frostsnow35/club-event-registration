@@ -13,10 +13,30 @@ const tablesSql = `
 CREATE TABLE IF NOT EXISTS TBL_USER (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT    NOT NULL UNIQUE,
-    password_hash TEXT    NOT NULL,
     role          TEXT    NOT NULL CHECK (role IN ('STUDENT', 'CLUB_ADMIN', 'SYS_ADMIN')),
     student_no    TEXT,
     created_at    TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS TBL_CREDENTIAL (
+    user_id         INTEGER PRIMARY KEY,
+    password_hash   TEXT    NOT NULL,
+    algorithm       TEXT    NOT NULL DEFAULT 'bcrypt',
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until    INTEGER,
+    updated_at      TEXT    NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES TBL_USER(id)
+);
+
+CREATE TABLE IF NOT EXISTS TBL_VERIFY_CODE (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_username TEXT    NOT NULL,
+    code_hash       TEXT    NOT NULL,
+    purpose         TEXT    NOT NULL CHECK (purpose IN ('REGISTER')),
+    expires_at      INTEGER NOT NULL,
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    consumed_at     INTEGER,
+    created_at      TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS TBL_CLUB (
@@ -89,6 +109,9 @@ CREATE INDEX IF NOT EXISTS idx_activity_club_status
     ON TBL_ACTIVITY (club_id, status);
 CREATE INDEX IF NOT EXISTS idx_audit_activity_created
     ON TBL_AUDIT_LOG (activity_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_verify_code_target_active
+    ON TBL_VERIFY_CODE (target_username, purpose)
+    WHERE consumed_at IS NULL;
 `;
 
 export const schemaSql = `
@@ -163,6 +186,24 @@ function validateLegacyWaitlistSequences(database: Database.Database): void {
   }
 }
 
+/**
+ * 身份与凭证分离迁移（Issue #15）：
+ * 旧库 TBL_USER 带 password_hash，先整列回填进 TBL_CREDENTIAL，再从 TBL_USER 删列，
+ * 保证只存在一份凭证，避免两处哈希漂移。全新库直接建出分离后的表，无需回填。
+ */
+function migrateCredentialSeparation(database: Database.Database): void {
+  const columns = database.prepare('PRAGMA table_info(TBL_USER)').all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === 'password_hash')) {
+    return;
+  }
+
+  database.prepare(`
+    INSERT OR IGNORE INTO TBL_CREDENTIAL (user_id, password_hash, algorithm, failed_attempts, updated_at)
+    SELECT id, password_hash, 'bcrypt', 0, created_at FROM TBL_USER
+  `).run();
+  database.exec('ALTER TABLE TBL_USER DROP COLUMN password_hash');
+}
+
 export function initializeDatabase(database: Database.Database): void {
   database.pragma('foreign_keys = ON');
   database.pragma('journal_mode = WAL');
@@ -171,6 +212,7 @@ export function initializeDatabase(database: Database.Database): void {
   const runMigration = database.transaction(() => {
     database.exec(tablesSql);
     validateLegacyWaitlistSequences(database);
+    migrateCredentialSeparation(database);
     database.exec(indexesSql);
   });
 

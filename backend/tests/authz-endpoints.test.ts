@@ -17,12 +17,12 @@ const SYS_ADMIN = { Authorization: 'Bearer user-4' };
 function createFixture(): Fixture {
   const database = new Database(':memory:');
   initializeDatabase(database);
-  const user = database.prepare('INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)');
-  user.run(1, 'admin-a', 'x', 'CLUB_ADMIN', '2026-12-01 00:00:00');
-  user.run(2, 'admin-b', 'x', 'CLUB_ADMIN', '2026-12-01 00:00:00');
-  user.run(3, 'student-a', 'x', 'STUDENT', '2026-12-01 00:00:00');
-  user.run(4, 'sysadmin', 'x', 'SYS_ADMIN', '2026-12-01 00:00:00');
-  user.run(5, 'student-b', 'x', 'STUDENT', '2026-12-01 00:00:00');
+  const user = database.prepare('INSERT INTO TBL_USER (id, username, role, created_at) VALUES (?, ?, ?, ?)');
+  user.run(1, 'admin-a', 'CLUB_ADMIN', '2026-12-01 00:00:00');
+  user.run(2, 'admin-b', 'CLUB_ADMIN', '2026-12-01 00:00:00');
+  user.run(3, 'student-a', 'STUDENT', '2026-12-01 00:00:00');
+  user.run(4, 'sysadmin', 'SYS_ADMIN', '2026-12-01 00:00:00');
+  user.run(5, 'student-b', 'STUDENT', '2026-12-01 00:00:00');
 
   database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (1, '社团A', 1, '2026-12-01 00:00:00')").run();
   database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (2, '社团B', 2, '2026-12-01 00:00:00')").run();

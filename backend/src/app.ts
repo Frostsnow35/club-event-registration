@@ -8,7 +8,7 @@ import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } 
 import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
 import { createAuthRouter } from './auth/auth-router.js';
 import { createAuthorizer, type Identity } from './auth/authorize.js';
-import { resolveAdminSignup, resolveJwtConfig } from './auth/config.js';
+import { resolveAdminSignup, resolveJwtConfig, resolveVerifyCodeMode, type VerifyCodeMode } from './auth/config.js';
 import type { JwtConfig } from './auth/jwt.js';
 
 const dateTime = z.string().refine(isValidChinaDateTime, '时间必须是合法的 YYYY-MM-DD HH:mm:ss');
@@ -143,6 +143,8 @@ export function createApp(database: Database.Database, options: {
   /** 不传则按环境变量解析；测试可注入固定密钥与有效期。 */
   jwt?: JwtConfig;
   allowAdminSignup?: boolean;
+  /** 不传则按环境变量解析；测试用 console 模式拿 devCode。 */
+  verifyCodeMode?: VerifyCodeMode;
 } = {}) {
   const app = express();
   const now: Clock = options.now ?? formatShanghaiNow;
@@ -248,6 +250,9 @@ export function createApp(database: Database.Database, options: {
     database,
     jwt: options.jwt ?? resolveJwtConfig(process.env),
     allowAdminSignup: options.allowAdminSignup ?? resolveAdminSignup(process.env),
+    verifyCodeMode: options.verifyCodeMode ?? resolveVerifyCodeMode(process.env),
+    // 注入时钟是东八区字符串，转毫秒给验证码/锁定的时间比较；解析失败回落真实时间。
+    nowMs: () => parseChinaDateTimeMs(now()) ?? Date.now(),
   }));
 
   const activityResponse = (row: ActivityRow) => {

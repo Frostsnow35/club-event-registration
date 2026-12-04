@@ -21,6 +21,7 @@ const roles = (...list: Role[]): Access => ({ kind: 'roles', roles: list });
  */
 export const POLICY_RULES: readonly PolicyRule[] = [
   { method: 'POST', pattern: /^\/auth\/(register|login)$/, access: { kind: 'public' }, summary: '注册与登录' },
+  { method: 'GET', pattern: /^\/auth\/verify-code$/, access: { kind: 'public' }, summary: '获取注册验证码（注册前，未登录）' },
 
   { method: 'GET', pattern: /^\/activities$/, access: { kind: 'public' }, summary: '活动列表' },
   { method: 'GET', pattern: /^\/activities\/\d+$/, access: { kind: 'public' }, summary: '活动详情' },

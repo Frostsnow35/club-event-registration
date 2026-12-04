@@ -17,21 +17,41 @@ const VALID_ACCOUNTS = [
   { username: 'sysadmin01', role: 'SYS_ADMIN' },
 ] as const;
 
-function createTestApp(options: { allowAdminSignup?: boolean } = {}) {
+function createTestApp(options: { allowAdminSignup?: boolean; now?: () => string } = {}) {
   const database = new Database(':memory:');
   initializeDatabase(database);
-  const app = createApp(database, { jwt: JWT, allowAdminSignup: true, ...options });
+  const app = createApp(database, {
+    jwt: JWT,
+    allowAdminSignup: true,
+    verifyCodeMode: 'console',
+    ...options,
+  });
   return { app, database };
 }
 
-describe('AC-001 注册与登录', () => {
-  it('三种角色各注册一个账号，密码以 bcrypt cost 12 落库且不含明文', async () => {
+/** 取 6 位 devCode（console 模式），供 registerWithCode 复用真实 API 流程。 */
+async function fetchCode(app: ReturnType<typeof createApp>, username: string): Promise<string> {
+  const response = await request(app).get('/api/auth/verify-code').query({ username });
+  expect(response.status).toBe(200);
+  return response.body.devCode;
+}
+
+/** 带码注册；返回 supertest Test 对象，保留 .expect() 链式。 */
+function registerWithCode(
+  app: ReturnType<typeof createApp>,
+  payload: Record<string, unknown>,
+  verifyCode: string,
+) {
+  return request(app).post('/api/auth/register').send({ ...payload, verifyCode });
+}
+
+describe('AC-001 注册与登录（含 API-016 验证码）', () => {
+  it('三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文', async () => {
     const { app, database } = createTestApp();
 
     for (const account of VALID_ACCOUNTS) {
-      await request(app)
-        .post('/api/auth/register')
-        .send({ ...account, password: PASSWORD })
+      const verifyCode = await fetchCode(app, account.username);
+      await registerWithCode(app, { ...account, password: PASSWORD }, verifyCode)
         .expect(201)
         .expect(({ body }) => {
           expect(body).toMatchObject({ username: account.username, role: account.role });
@@ -40,7 +60,11 @@ describe('AC-001 注册与登录', () => {
     }
 
     const rows = database
-      .prepare('SELECT username, password_hash FROM TBL_USER ORDER BY id')
+      .prepare(`
+        SELECT u.username, c.password_hash
+        FROM TBL_USER u JOIN TBL_CREDENTIAL c ON c.user_id = u.id
+        ORDER BY u.id
+      `)
       .all() as Array<{ username: string; password_hash: string }>;
 
     expect(rows).toHaveLength(VALID_ACCOUNTS.length);
@@ -49,13 +73,14 @@ describe('AC-001 注册与登录', () => {
       expect(row.password_hash.split('$')[2]).toBe('12');
       expect(row.password_hash).not.toContain(PASSWORD);
     }
+    // 身份表不再持有任何密码字段（Issue #15 身份与凭证分离）。
+    const userColumns = database.prepare('PRAGMA table_info(TBL_USER)').all() as Array<{ name: string }>;
+    expect(userColumns.map((column) => column.name)).not.toContain('password_hash');
   });
 
   it('登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒', async () => {
     const { app } = createTestApp();
-    await request(app).post('/api/auth/register')
-      .send({ username: 'student01', password: PASSWORD, role: 'STUDENT' })
-      .expect(201);
+    await registerWithCode(app, { username: 'student01', password: PASSWORD, role: 'STUDENT' }, await fetchCode(app, 'student01')).expect(201);
 
     const login = await request(app).post('/api/auth/login')
       .send({ username: 'student01', password: PASSWORD })
@@ -68,20 +93,21 @@ describe('AC-001 注册与登录', () => {
     expect(claims.exp - claims.iat).toBe(3600);
   });
 
-  it('重复用户名返回 400 DUPLICATE_USERNAME', async () => {
+  it('重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上', async () => {
     const { app } = createTestApp();
     const payload = { username: 'student01', password: PASSWORD, role: 'STUDENT' };
-    await request(app).post('/api/auth/register').send(payload).expect(201);
-    await request(app).post('/api/auth/register').send(payload)
+    await registerWithCode(app, payload, await fetchCode(app, 'student01')).expect(201);
+
+    const code = await request(app).get('/api/auth/verify-code').query({ username: 'student01' });
+    await request(app).post('/api/auth/register')
+      .send({ ...payload, verifyCode: code.body.devCode })
       .expect(400)
       .expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_USERNAME'));
   });
 
   it('密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因', async () => {
     const { app } = createTestApp();
-    await request(app).post('/api/auth/register')
-      .send({ username: 'student01', password: PASSWORD, role: 'STUDENT' })
-      .expect(201);
+    await registerWithCode(app, { username: 'student01', password: PASSWORD, role: 'STUDENT' }, await fetchCode(app, 'student01')).expect(201);
 
     const wrongPassword = await request(app).post('/api/auth/login')
       .send({ username: 'student01', password: 'wrong_password_1' })
@@ -117,14 +143,11 @@ describe('AC-001 注册与登录', () => {
   it('生产模式默认拒绝自助注册管理员账号，学生注册不受影响', async () => {
     const { app } = createTestApp({ allowAdminSignup: false });
 
-    await request(app).post('/api/auth/register')
-      .send({ username: 'sysadmin01', password: PASSWORD, role: 'SYS_ADMIN' })
+    await registerWithCode(app, { username: 'sysadmin01', password: PASSWORD, role: 'SYS_ADMIN' }, await fetchCode(app, 'sysadmin01'))
       .expect(403)
       .expect(({ body }) => expect(body.error.code).toBe('FORBIDDEN'));
 
-    await request(app).post('/api/auth/register')
-      .send({ username: 'student01', password: PASSWORD, role: 'STUDENT' })
-      .expect(201);
+    await registerWithCode(app, { username: 'student01', password: PASSWORD, role: 'STUDENT' }, await fetchCode(app, 'student01')).expect(201);
   });
 
   it('鉴权中间件放行有效令牌、拒绝缺失或篡改的令牌', async () => {
