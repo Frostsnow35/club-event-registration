@@ -36,6 +36,11 @@
 | `DUPLICATE_USERNAME` | 400 | 注册时用户名已存在 |
 | `INVALID_CREDENTIALS` | 401 | 登录时用户名不存在或密码错误（不区分两者，避免用户名枚举） |
 | `UNAUTHENTICATED` | 401 | 缺失、过期或被篡改的访问令牌 |
+| `ACCOUNT_LOCKED` | 423 | 连续 5 次登录失败，账号锁定 15 分钟 |
+| `INVALID_CODE` | 400 | 验证码缺失或错误 |
+| `CODE_EXPIRED` | 400 | 验证码超过 5 分钟有效期 |
+| `CODE_USED` | 400 | 验证码已被消费 |
+| `TOO_MANY_ATTEMPTS` | 400 | 同一验证码尝试超过 5 次 |
 | `FORBIDDEN` | 403 | 角色或本人校验失败 |
 
 ### 2.2 鉴权失败与默认拒绝
@@ -67,6 +72,7 @@
 | API-013 | POST | `/registrations` | 内部骨架 | 按显式状态创建报名记录，不做名额判定 |
 | API-014 | GET/PATCH | `/registrations/:id` | 内部骨架 | 非生产环境报名记录查询与修改；生产禁用骨架 CRUD，退报统一走 API-009 |
 | API-015 | GET | `/activities/:id/waitlist` | 社团管理员 | 查询 `WAITLISTED` 记录 |
+| API-016 | GET | `/auth/verify-code?username=<用户名>` | 公开 | 获取注册验证码（5 分钟有效） |
 
 ## 4. 接口详情
 
@@ -81,9 +87,12 @@
   "username": "student01",
   "password": "local_only_password",
   "role": "STUDENT",
-  "studentNo": "2027010101"
+  "studentNo": "2027010101",
+  "verifyCode": "123456"
 }
 ````
+
+`verifyCode` 为 API-016 下发的 6 位码；未带、错码、过期、已用、超 5 次分别返回 `INVALID_CODE`、`INVALID_CODE`、`CODE_EXPIRED`、`CODE_USED`、`TOO_MANY_ATTEMPTS`。凭证以 bcrypt cost 12 单独落 `TBL_CREDENTIAL`，`TBL_USER` 只存身份与角色。
 
 响应 `201`：
 
@@ -138,6 +147,23 @@
 | `401` | 用户名不存在或密码错误 | `INVALID_CREDENTIALS` |
 
 `token` 为 HS256 JWT，claims 含 `sub`（用户 ID）、`username`、`role`、`iat`、`exp`；默认有效期 3600 秒，可用 `JWT_EXPIRES_IN` 调整，密钥由 `JWT_SECRET` 提供。
+
+### API-016 获取注册验证码
+
+请求：`GET /api/auth/verify-code?username=student01`（注册前调用，无需令牌）。
+
+响应 `200`：
+
+````json
+{
+  "target": "student01",
+  "purpose": "REGISTER",
+  "expiresInSeconds": 300,
+  "devCode": "123456"
+}
+````
+
+`devCode` 仅在 `DEV_VERIFY_CODE_MODE=console`（本地/测试）时返回；生产不回显，由部署方接入外部下发通道。同一目标重发会消费旧码，同一时刻只保留一个有效码；码仅以 SHA-256 存 `TBL_VERIFY_CODE.code_hash`，明文不落库。
 
 ### API-003 创建社团
 
