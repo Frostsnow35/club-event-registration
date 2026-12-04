@@ -4,7 +4,6 @@ import type { Role } from './jwt.js';
 export interface UserRow {
   id: number;
   username: string;
-  password_hash: string;
   role: Role;
   student_no: string | null;
   created_at: string;
@@ -12,7 +11,6 @@ export interface UserRow {
 
 export interface CreateUserInput {
   username: string;
-  passwordHash: string;
   role: Role;
   studentNo?: string;
 }
@@ -35,6 +33,7 @@ const isUniqueViolation = (cause: unknown): boolean => {
     || /UNIQUE constraint failed: TBL_USER\.username/.test(cause.message);
 };
 
+/** TBL_USER 只存身份与角色；凭证读写统一走 CredentialRepository（Issue #15 身份与凭证分离）。 */
 export class UserRepository {
   private readonly database: Database.Database;
 
@@ -45,11 +44,10 @@ export class UserRepository {
   create(input: CreateUserInput, createdAt: string = timestamp()): UserRow {
     try {
       const result = this.database.prepare(`
-        INSERT INTO TBL_USER (username, password_hash, role, student_no, created_at)
-        VALUES (@username, @passwordHash, @role, @studentNo, @createdAt)
+        INSERT INTO TBL_USER (username, role, student_no, created_at)
+        VALUES (@username, @role, @studentNo, @createdAt)
       `).run({
         username: input.username,
-        passwordHash: input.passwordHash,
         role: input.role,
         studentNo: input.studentNo ?? null,
         createdAt,

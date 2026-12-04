@@ -38,8 +38,8 @@ describe('waitlist sequence migration and constraints', () => {
   it('keeps historical sequences when assigning the next waitlist number', () => {
     const database = new Database(':memory:');
     initializeDatabase(database);
-    database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'club-admin', 'hash', 'CLUB_ADMIN', '2026-12-01 08:00:00')").run();
-    database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (2, 'student', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (1, 'club-admin', 'CLUB_ADMIN', '2026-12-01 08:00:00')").run();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (2, 'student', 'STUDENT', '2026-12-01 08:00:00')").run();
     database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (1, 'club', 1, '2026-12-01 08:00:00')").run();
     database.prepare(`
       INSERT INTO TBL_ACTIVITY (id, club_id, title, capacity, status, registration_start, registration_end, event_start, location, created_at)
@@ -61,9 +61,9 @@ describe('waitlist sequence migration and constraints', () => {
   it('enforces positive safe integer values and the partial unique index on a new database', () => {
     const database = new Database(':memory:');
     initializeDatabase(database);
-    database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'club-admin', 'hash', 'CLUB_ADMIN', '2026-12-01 08:00:00')").run();
-    database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (2, 'student-1', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
-    database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (3, 'student-2', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (1, 'club-admin', 'CLUB_ADMIN', '2026-12-01 08:00:00')").run();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (2, 'student-1', 'STUDENT', '2026-12-01 08:00:00')").run();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (3, 'student-2', 'STUDENT', '2026-12-01 08:00:00')").run();
     database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (1, 'club', 1, '2026-12-01 08:00:00')").run();
     database.prepare(`
       INSERT INTO TBL_ACTIVITY (id, club_id, title, capacity, status, registration_start, registration_end, event_start, location, created_at)

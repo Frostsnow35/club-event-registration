@@ -8,7 +8,7 @@ import { initializeDatabase } from '../src/db.js';
 function createFixture() {
   const database = new Database(':memory:');
   initializeDatabase(database);
-  database.prepare("INSERT INTO TBL_USER (id, username, password_hash, role, created_at) VALUES (1, 'student', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
+  database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (1, 'student', 'STUDENT', '2026-12-01 08:00:00')").run();
   database.prepare("INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at) VALUES (1, 'club', 1, '2026-12-01 08:00:00')").run();
   database.prepare(`
     INSERT INTO TBL_ACTIVITY (id, club_id, title, capacity, status, registration_start, registration_end, event_start, location, created_at)
@@ -37,7 +37,7 @@ describe('registration request contract', () => {
     await request(app).post('/api/activities/1/registrations').set(auth).send({}).expect(201);
     await request(app).post('/api/activities/1/registrations').set(auth).send({ userId: 1 }).expect(400);
 
-    const second = database.prepare("INSERT INTO TBL_USER (username, password_hash, role, created_at) VALUES ('student-2', 'hash', 'STUDENT', '2026-12-01 08:00:00')").run();
+    const second = database.prepare("INSERT INTO TBL_USER (username, role, created_at) VALUES ('student-2', 'STUDENT', '2026-12-01 08:00:00')").run();
     const secondUserId = Number(second.lastInsertRowid);
     await request(app)
       .post('/api/activities/1/registrations')

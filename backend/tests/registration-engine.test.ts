@@ -15,8 +15,8 @@ function createRegistrationApp({ capacity = 10, now = OPEN_NOW } = {}) {
   initializeDatabase(database);
   for (let id = 1; id <= 50; id += 1) {
     database.prepare(`
-      INSERT INTO TBL_USER (id, username, password_hash, role, created_at)
-      VALUES (?, ?, 'hash', 'STUDENT', ?)
+      INSERT INTO TBL_USER (id, username, role, created_at)
+      VALUES (?, ?, 'STUDENT', ?)
     `).run(id, `student-${id}`, OPEN_START);
   }
   database.prepare(`
@@ -49,8 +49,8 @@ describe('registration engine', () => {
     const database = new Database(':memory:');
     initializeDatabase(database);
     database.prepare(`
-      INSERT INTO TBL_USER (id, username, password_hash, role, created_at)
-      VALUES (1, 'student-1', 'hash', 'STUDENT', ?)
+      INSERT INTO TBL_USER (id, username, role, created_at)
+      VALUES (1, 'student-1', 'STUDENT', ?)
     `).run(OPEN_START);
     database.prepare(`
       INSERT INTO TBL_CLUB (id, name, admin_user_id, created_at)

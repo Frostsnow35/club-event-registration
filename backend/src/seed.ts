@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Role } from './auth/jwt.js';
 import { hashPassword } from './auth/password.js';
+import { CredentialRepository } from './auth/credentials.js';
 import { UserRepository } from './auth/user-repository.js';
 import { initializeDatabase } from './db.js';
 
@@ -34,21 +35,25 @@ initializeDatabase(database);
 // 保留 Issue #5 的开发态身份（前端 VITE_DEV_USER_ID=1 依赖它）。
 if (process.env.NODE_ENV !== 'production') {
   database.prepare(`
-    INSERT OR IGNORE INTO TBL_USER (id, username, password_hash, role, student_no, created_at)
-    VALUES (1, 'dev-student', 'not-a-login-password', 'STUDENT', 'DEV0001', datetime('now'))
+    INSERT OR IGNORE INTO TBL_USER (id, username, role, student_no, created_at)
+    VALUES (1, 'dev-student', 'STUDENT', 'DEV0001', datetime('now'))
   `).run();
 }
 
 const users = new UserRepository(database);
+const credentials = new CredentialRepository(database);
 let created = 0;
 
 for (const account of SEED_ACCOUNTS) {
-  if (users.findByUsername(account.username)) {
+  const existing = users.findByUsername(account.username);
+  if (existing) {
     console.log(`skip existing account: ${account.username} (${account.role})`);
     continue;
   }
   const passwordHash = await hashPassword(seedPassword);
-  users.create({ username: account.username, passwordHash, role: account.role, studentNo: account.studentNo });
+  const user = users.create({ username: account.username, role: account.role, studentNo: account.studentNo });
+  // 身份与凭证分离：先建身份再写凭证，两步在单条连接上顺序执行。
+  credentials.create(user.id, passwordHash, Date.now());
   created += 1;
   console.log(`seeded account: ${account.username} (${account.role})`);
 }
