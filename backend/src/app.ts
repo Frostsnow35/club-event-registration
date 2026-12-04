@@ -13,6 +13,11 @@ import type { JwtConfig } from './auth/jwt.js';
 
 const dateTime = z.string().refine(isValidChinaDateTime, '时间必须是合法的 YYYY-MM-DD HH:mm:ss');
 
+const clubSchema = z.object({
+  name: z.string().trim().min(2, '社团名称至少 2 个字符').max(50, '社团名称最多 50 个字符'),
+  adminUsername: z.string().trim().min(3).max(32),
+});
+
 const activitySchema = z.object({
   clubId: z.number().int(),
   title: z.string().min(1),
@@ -263,6 +268,30 @@ export function createApp(database: Database.Database, options: {
       now: now(),
     });
   };
+
+  app.post('/api/clubs', (request, response) => {
+    const parsed = clubSchema.safeParse(request.body);
+    if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '社团参数无效');
+    const { name, adminUsername } = parsed.data;
+
+    try {
+      const result = runImmediateTransaction(database, () => {
+        const admin = database.prepare('SELECT id FROM TBL_USER WHERE username = ?')
+          .get(adminUsername) as { id: number } | undefined;
+        if (!admin) throw new DomainError(404, 'NOT_FOUND', '被指派的管理员账号不存在');
+        const duplicate = database.prepare('SELECT id FROM TBL_CLUB WHERE name = ?').get(name);
+        if (duplicate) throw new DomainError(400, 'DUPLICATE_CLUB', '社团名称已存在');
+
+        const inserted = database.prepare('INSERT INTO TBL_CLUB (name, admin_user_id, created_at) VALUES (?, ?, ?)')
+          .run(name, admin.id, now());
+        database.prepare("UPDATE TBL_USER SET role = 'CLUB_ADMIN' WHERE id = ?").run(admin.id);
+        return { id: Number(inserted.lastInsertRowid), name, adminUserId: admin.id };
+      });
+      return response.status(201).json(result);
+    } catch (cause) {
+      return sendDomainError(response, cause);
+    }
+  });
 
   app.post('/api/activities', (request, response) => {
     const parsed = activitySchema.safeParse(request.body);
