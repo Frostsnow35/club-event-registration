@@ -1,0 +1,31 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import MyRegistrationsView from '../src/views/MyRegistrationsView.vue';
+
+describe('student: registration status view', () => {
+  it('renders all four badge states including the promoted result', () => {
+    const wrapper = mount(MyRegistrationsView);
+
+    // 状态徽章标签：报名成功 / 候补中 / 已取消 / 已递补
+    expect(wrapper.text()).toContain('成功');
+    expect(wrapper.text()).toContain('候补');
+    expect(wrapper.text()).toContain('取消');
+    expect(wrapper.text()).toContain('已递补');
+
+    // 徽章根节点保留原始状态码，递补行映射为 PROMOTED
+    const codes = wrapper.findAll('[data-status]').map((badge) => badge.attributes('data-status'));
+    expect(codes).toEqual(['ADMITTED', 'WAITLISTED', 'CANCELLED', 'PROMOTED']);
+  });
+
+  it('shows the raw reason code next to the badge in monospace', () => {
+    const wrapper = mount(MyRegistrationsView);
+
+    const reasonCodes = wrapper.findAll('[data-testid="reason-code"]');
+    expect(reasonCodes.map((el) => el.text())).toEqual(['ADMITTED', 'WAITLISTED', 'REQ_CANCEL_TIMEOUT', 'PROMOTED']);
+
+    // 等宽字体硬约束：每个理由码元素都带等宽字体类名 .code
+    for (const el of reasonCodes) {
+      expect(el.classes()).toContain('code');
+    }
+  });
+});

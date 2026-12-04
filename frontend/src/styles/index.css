@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+/* —— 设计令牌（唯一来源，详见 docs/design.md）—— */
+@theme {
+  /* 字体 */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 字号层级（px） */
+  --text-caption: 0.75rem;
+  --text-cell: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-body-lg: 1rem;
+  --text-section: 1.125rem;
+  --text-card-title: 1.25rem;
+  --text-page-title: 1.5rem;
+  --text-hero: 2rem;
+
+  /* 色彩（浅色极客风 / Light Developer Style） */
+  --color-canvas: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f6f8fa;
+  --color-edge: #d0d7de;
+  --color-edge-muted: #e1e4e8;
+  --color-ink: #1f2328;
+  --color-ink-muted: #57606a;
+  --color-ink-faint: #6e7781;
+  --color-accent: #0969da;
+  --color-accent-strong: #0550ae;
+  --color-success: #1a7f37;
+  --color-success-dim: #dafbe1;
+  --color-warning: #9a6700;
+  --color-warning-dim: #fff8c5;
+  --color-danger: #cf222e;
+  --color-danger-dim: #ffebe9;
+  --color-neutral: #57606a;
+  --color-neutral-dim: #f6f8fa;
+}
+
+/* —— 基座 —— */
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* —— 等宽文本：活动 ID / 状态码 / 理由码 强制使用 —— */
+.code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* —— 数据密集表格（Data-dense table）—— */
+.table-dense {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-cell);
+  line-height: 1.25;
+}
+
+.table-dense th,
+.table-dense td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-edge-muted);
+  vertical-align: middle;
+}
+
+.table-dense th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table-dense tbody tr:hover {
+  background: var(--color-surface-raised);
+}
+
+.table-dense th:first-child,
+.table-dense td:first-child {
+  padding-left: 12px;
+}
+
+.table-dense th:last-child,
+.table-dense td:last-child {
+  padding-right: 12px;
+}
+
+.table-dense .num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* —— 页面基元 —— */
+.page {
+  max-width: 1100px;
+}
+
+.page-title {
+  margin: 0 0 8px;
+  font-size: var(--text-page-title);
+  line-height: 1.2;
+}
+
+.page-desc {
+  margin: 0 0 20px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--color-ink-faint);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-edge-muted);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-edge-muted);
+  border-radius: 8px;
+}
