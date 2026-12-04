@@ -80,7 +80,7 @@ describe('AC-012 端点级鉴权与越权拦截', () => {
     const { app } = createFixture();
     await request(app).get('/api/clubs').set(ADMIN_A).expect(404)
       .expect(({ body }) => expect(body.error.code).toBe('NOT_FOUND'));
-    await request(app).get('/api/activities/1/roster').set(ADMIN_A).expect(404);
+    await request(app).get('/api/activities/1/export').set(ADMIN_A).expect(404);
   });
 
   it('候补队列仅本社团管理员或系统管理员可读', async () => {

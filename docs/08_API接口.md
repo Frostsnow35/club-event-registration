@@ -359,18 +359,33 @@ paths:
 }
 ````
 
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `200` | 取消成功；重复取消返回 `affectedRegistrations: 0`、`alreadyCancelled: true` | — |
+| `401` | 未登录或令牌无效 | `UNAUTHENTICATED` |
+| `403` | 跨社团或非管理员 | `FORBIDDEN` |
+| `404` | 活动不存在 | `NOT_FOUND` |
+
+说明：单事务内把 `ADMITTED`、`WAITLISTED` 批量置为 `CANCELLED`（`reason_code=CANCELLED_BY_ADMIN`），每条受影响报名写一条 `CANCEL` 审计；活动状态同步置为 `CANCELLED`。取消不触发候补递补。
+
 ### API-011 名单导出数据
 
-响应 `200`：
+响应 `200`，`Content-Type: text/csv`，文件名 `activity-<id>-roster-<yyyyMMddHHmmss>.csv`：
 
-````json
-{
-  "columns": ["studentNo", "username", "status", "waitlistSeq", "createdAt"],
-  "rows": [
-    ["2027010101", "student01", "ADMITTED", null, "2026-12-01 09:00:03"]
-  ]
-}
-````
+```text
+studentNo,username,status,waitlistSeq,createdAt
+2027010101,student01,ADMITTED,,2026-12-01 09:00:03
+2027010102,student02,WAITLISTED,1,2026-12-01 09:05:11
+```
+
+| 状态码 | 场景 | `error.code` |
+|---|---|---|
+| `200` | 导出成功；空名单仅返回表头 | — |
+| `401` | 未登录或令牌无效 | `UNAUTHENTICATED` |
+| `403` | 跨社团或非管理员 | `FORBIDDEN` |
+| `404` | 活动不存在 | `NOT_FOUND` |
+
+说明：列顺序固定；排序为 `ADMITTED` → `WAITLISTED` → 其他，同组内按 `waitlist_seq`、`created_at`；CSV 不含密码哈希、token、邮箱等敏感字段。
 
 ### API-012 审计日志查询
 
