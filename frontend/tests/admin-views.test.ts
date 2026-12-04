@@ -182,7 +182,7 @@ describe('admin: audit log (API-012)', () => {
 
 describe('api: describeError surfaces the raw reason_code', () => {
   it('prefixes ApiError with its code and falls back gracefully', () => {
-    expect(describeError(new ApiError('NOT_FOUND', '活动不存在', 404), '加载失败')).toBe('NOT_FOUND: 活动不存在');
+    expect(describeError(new ApiError(404, 'NOT_FOUND', '活动不存在'), '加载失败')).toBe('NOT_FOUND: 活动不存在');
     expect(describeError(new Error('boom'), '加载失败')).toBe('boom');
     expect(describeError(null, '加载失败')).toBe('加载失败');
   });
