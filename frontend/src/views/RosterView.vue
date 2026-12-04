@@ -94,7 +94,7 @@ function exportCsv(): void {
   if (!data || selectedActivityId.value === null) return;
   const csv = buildRosterCsv(data.columns, data.rows);
   // 前缀 UTF-8 BOM，避免 Excel 打开含中文内容时乱码。
-  const blob = new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob([String.fromCharCode(0xfeff) + csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
