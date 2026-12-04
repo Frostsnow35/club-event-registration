@@ -1,4 +1,4 @@
-> 文档版本：v1.0.14
+> 文档版本：v1.0.15
 > 最后更新：2026-12-04
 > 作者 / 责任人：项目组
 > 状态：评审中
@@ -38,6 +38,8 @@
 | AI-022 | 2026-12-03 | 项目组 | 前端设计系统 | 全站主题由深色极客风切换为浅色极客风：更新 docs/design.md 色彩规范、frontend/src/styles/index.css 设计令牌与 color-scheme、frontend/index.html 首屏背景；状态徽章经令牌自动转为浅底深字 | 画布 #f5f7fa、卡片纯白 #ffffff、文字深灰 #1f2328、边框淡灰 #e1e4e8；等宽字体规范保留；body 与 color-scheme 为 light；不修改任何 .vue 组件结构、路由、API 与业务逻辑；lint/test/build 由人核验 | Claude Code / 会话模型（标识见 OPEN-004） | docs/design.md、frontend/src/styles/index.css、frontend/index.html | `npm test`（27 个单元测试用例通过）、`npm run lint`、`npm run build`；浏览器刷新走查卡片/表格/弹窗/徽章对比度 | 采纳 | 无第三方 UI 库（非 Element Plus/Ant Design），暗色仅存在于 Tailwind 设计令牌与 index.html 首屏背景，改令牌即可全局生效 | 8857c07、PR #14 |
 
 | AI-023 | 2026-12-04 | 项目组 | Issue #15 凭证分离与验证码 | 实现 TBL_CREDENTIAL/TBL_VERIFY_CODE、API-016 注册验证码、登录失败锁定，并迁移旧库凭证 | 后端 73/73、前端 28/28、lint/typecheck 通过；TC-024 覆盖无码/错码/过期/已用/超次/重发/锁定；明文不落库 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | backend/src/auth/{credentials,verify-code}.ts、auth-router.ts、db.ts、seed.ts、tests/credentials.test.ts、08/07/04/09/追溯/CHANGELOG 文档 | 根 npm test、npm run lint、typecheck、git diff --check | 改写 | 身份/凭证分离与验证码错误码口径由人按 Issue #15 写死；AI 产出实现骨架与测试；锁定状态用 423 避免与 401 混淆 | 待关联、Issue #15 |
+
+| AI-024 | 2026-12-04 | 项目组 | Issue #12 审计查询 | 实现 API-012 按活动/动作过滤与分页、三级权限隔离、camelCase 响应与不可变约束 | 后端 78/78、lint/typecheck 通过；TC-025 覆盖四类动作、权限、分页与写接口 404 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | backend/src/app.ts、types.ts、auth/policy.ts、tests/audit-logs.test.ts、08/04/09/CHANGELOG 文档 | 根 npm test、npm run lint、typecheck、git diff --check | 改写 | 三级权限口径与只增不改约束由人按 Issue #12 写死；AI 产出查询骨架与测试 | 待关联、Issue #12 |
 
 ## 3. AI-001 详情
 

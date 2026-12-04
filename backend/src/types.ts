@@ -87,3 +87,29 @@ export function toRegistrationResponse(row: RegistrationRow) {
     updatedAt: row.updated_at,
   };
 }
+
+export interface AuditLogRow {
+  id: number;
+  activity_id: number;
+  user_id: number;
+  action: 'REGISTER' | 'WITHDRAW' | 'PROMOTE' | 'CANCEL';
+  reason_code: string;
+  capacity_snapshot: number;
+  valid_count_snapshot: number;
+  waitlist_seq_snapshot: number | null;
+  created_at: string;
+}
+
+export function toAuditLogResponse(row: AuditLogRow) {
+  return {
+    id: row.id,
+    activityId: row.activity_id,
+    userId: row.user_id,
+    action: row.action,
+    reasonCode: row.reason_code,
+    capacitySnapshot: row.capacity_snapshot,
+    validCountSnapshot: row.valid_count_snapshot,
+    waitlistSeqSnapshot: row.waitlist_seq_snapshot,
+    createdAt: row.created_at,
+  };
+}

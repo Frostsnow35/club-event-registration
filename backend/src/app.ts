@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { MAX_SAFE_WAITLIST_SEQ } from './db.js';
 import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } from './time.js';
-import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
+import { formatShanghaiNow, toActivityResponse, toAuditLogResponse, toRegistrationResponse, type ActivityRow, type AuditLogRow, type RegistrationRow } from './types.js';
 import { createAuthRouter } from './auth/auth-router.js';
 import { createAuthorizer, type Identity } from './auth/authorize.js';
 import { resolveAdminSignup, resolveJwtConfig, resolveVerifyCodeMode, type VerifyCodeMode } from './auth/config.js';
@@ -503,6 +503,59 @@ export function createApp(database: Database.Database, options: {
     }
     const rows = database.prepare("SELECT * FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED' ORDER BY waitlist_seq").all(idFrom(request)) as RegistrationRow[];
     return response.json({ items: rows.map(toRegistrationResponse), total: rows.length });
+  });
+
+  // API-012 审计日志查询（Issue #12）：只增不改不删，SYS_ADMIN 全量 / CLUB_ADMIN 本社团 / STUDENT 403。
+  app.get('/api/audit-logs', (request, response) => {
+    const identity = identityOf(response);
+    if (identity.role !== 'SYS_ADMIN' && identity.role !== 'CLUB_ADMIN') {
+      return error(response, 403, 'FORBIDDEN', '当前角色无权查询审计日志');
+    }
+
+    const rawActivityId = request.query.activityId;
+    const rawAction = request.query.action;
+    const rawPage = request.query.page;
+    const rawPageSize = request.query.pageSize;
+
+    if (rawActivityId !== undefined && (typeof rawActivityId !== 'string' || !POSITIVE_SAFE_INTEGER_ID.test(rawActivityId) || !Number.isSafeInteger(Number(rawActivityId)))) {
+      return error(response, 400, 'INVALID_INPUT', 'activityId 无效');
+    }
+    const allowedActions = ['REGISTER', 'WITHDRAW', 'PROMOTE', 'CANCEL'];
+    if (rawAction !== undefined && (typeof rawAction !== 'string' || !allowedActions.includes(rawAction))) {
+      return error(response, 400, 'INVALID_INPUT', 'action 无效');
+    }
+
+    const page = rawPage === undefined ? 1 : Number(rawPage);
+    const pageSize = rawPageSize === undefined ? 50 : Number(rawPageSize);
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return error(response, 400, 'INVALID_INPUT', 'page 或 pageSize 无效');
+    }
+
+    const conditions: string[] = [];
+    const params: Record<string, number | string> = {};
+    if (rawActivityId !== undefined) {
+      conditions.push('l.activity_id = @activityId');
+      params.activityId = Number(rawActivityId);
+    }
+    if (rawAction !== undefined) {
+      conditions.push('l.action = @action');
+      params.action = rawAction;
+    }
+    if (identity.role === 'CLUB_ADMIN') {
+      conditions.push('a.club_id = @clubId');
+      const club = database.prepare('SELECT id FROM TBL_CLUB WHERE admin_user_id = ?').get(identity.id) as { id: number } | undefined;
+      if (!club) return response.json({ items: [], total: 0 });
+      params.clubId = club.id;
+    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const join = 'FROM TBL_AUDIT_LOG l JOIN TBL_ACTIVITY a ON a.id = l.activity_id';
+
+    const total = (database.prepare(`SELECT COUNT(*) AS total ${join} ${where}`).get(params) as { total: number }).total;
+    const rows = database.prepare(`
+      SELECT l.* ${join} ${where}
+      ORDER BY l.id DESC LIMIT @limit OFFSET @offset
+    `).all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as AuditLogRow[];
+    return response.json({ items: rows.map(toAuditLogResponse), total });
   });
 
   app.use((cause: unknown, _request: Request, response: Response, next: NextFunction) => {
