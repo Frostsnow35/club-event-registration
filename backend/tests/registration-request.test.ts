@@ -27,7 +27,7 @@ describe('registration request contract', () => {
       .set('Content-Type', 'text/plain')
       .send('{invalid')
       .expect(401)
-      .expect(({ body }) => expect(body.error.code).toBe('AUTH_REQUIRED'));
+      .expect(({ body }) => expect(body.error.code).toBe('UNAUTHENTICATED'));
     expect(database.prepare('SELECT COUNT(*) AS count FROM TBL_REGISTRATION').get()).toEqual({ count: 0 });
     database.close();
   });
