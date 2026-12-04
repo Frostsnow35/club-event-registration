@@ -361,7 +361,7 @@ paths:
 
 ### API-012 审计日志查询
 
-查询参数：`activityId=12&action=PROMOTE`。响应 `200`：
+查询参数：`activityId=12&action=PROMOTE&page=1&pageSize=50`；`action` 取 `REGISTER`/`WITHDRAW`/`PROMOTE`/`CANCEL`，`pageSize` 1–100。系统管理员可查全部，社团管理员仅本社团（学生 403）。日志只增不改不删，无写接口。响应 `200`：
 
 ````json
 {
@@ -369,9 +369,12 @@ paths:
     {
       "id": 88,
       "action": "PROMOTE",
+      "userId": 7,
+      "action": "PROMOTE",
       "reasonCode": "PROMOTED",
       "capacitySnapshot": 10,
       "validCountSnapshot": 9,
+      "waitlistSeqSnapshot": null,
       "createdAt": "2026-12-02 10:15:00"
     }
   ],
