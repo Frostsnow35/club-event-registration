@@ -79,7 +79,7 @@ describe('registration engine', () => {
       .set(auth(1))
       .send({})
       .expect(401)
-      .expect(({ body }) => expect(body.error.code).toBe('AUTH_REQUIRED'));
+      .expect(({ body }) => expect(body.error.code).toBe('UNAUTHENTICATED'));
     expect(database.prepare('SELECT COUNT(*) AS count FROM TBL_REGISTRATION').get()).toEqual({ count: 0 });
   });
 
@@ -136,7 +136,7 @@ describe('registration engine', () => {
       .post('/api/activities/1/registrations')
       .send({})
       .expect(401)
-      .expect(({ body }) => expect(body.error.code).toBe('AUTH_REQUIRED'));
+      .expect(({ body }) => expect(body.error.code).toBe('UNAUTHENTICATED'));
     await request(app)
       .post('/api/activities/1/registrations')
       .set(auth(1))

@@ -7,6 +7,7 @@ import { MAX_SAFE_WAITLIST_SEQ } from './db.js';
 import { isRegistrationWindowOpen, isValidChinaDateTime, parseChinaDateTimeMs } from './time.js';
 import { formatShanghaiNow, toActivityResponse, toRegistrationResponse, type ActivityRow, type RegistrationRow } from './types.js';
 import { createAuthRouter } from './auth/auth-router.js';
+import { createAuthorizer, type Identity } from './auth/authorize.js';
 import { resolveAdminSignup, resolveJwtConfig } from './auth/config.js';
 import type { JwtConfig } from './auth/jwt.js';
 
@@ -86,8 +87,6 @@ function isBodyParserClientError(cause: unknown): boolean {
   ]).has(type);
 }
 
-type AuthUser = { id: number; role: string };
-
 class DomainError extends Error {
   constructor(
     public readonly status: 400 | 401 | 403 | 404 | 409,
@@ -117,16 +116,16 @@ function runImmediateTransaction<T>(database: Database.Database, operation: () =
   }
 }
 
-function authenticatedStudent(database: Database.Database, request: Request, allowDevelopmentAuth: boolean): AuthUser {
-  if (!allowDevelopmentAuth) throw new DomainError(401, 'AUTH_REQUIRED', '生产环境未配置登录认证');
-  const header = request.get('authorization');
-  const match = header?.match(/^Bearer user-([0-9]+)$/);
-  if (!match) throw new DomainError(401, 'AUTH_REQUIRED', '需要有效的 Bearer 身份令牌');
+function identityOf(response: Response): Identity {
+  return response.locals.auth as Identity;
+}
 
-  const user = database.prepare('SELECT id, role FROM TBL_USER WHERE id = ?').get(Number(match[1])) as AuthUser | undefined;
-  if (!user) throw new DomainError(401, 'INVALID_TOKEN', '身份令牌无效');
-  if (user.role !== 'STUDENT') throw new DomainError(403, 'FORBIDDEN', '只有学生账号可以报名或退报');
-  return user;
+/** 社团归属校验：系统管理员放行，其余要求是该社团的 admin_user_id。 */
+function managesClub(database: Database.Database, identity: Identity, clubId: number): boolean {
+  if (identity.role === 'SYS_ADMIN') return true;
+  const club = database.prepare('SELECT admin_user_id FROM TBL_CLUB WHERE id = ?')
+    .get(clubId) as { admin_user_id: number } | undefined;
+  return club !== undefined && club.admin_user_id === identity.id;
 }
 
 function sendDomainError(response: Response, cause: unknown) {
@@ -156,21 +155,19 @@ export function createApp(database: Database.Database, options: {
     inflate: false,
   });
 
+  app.use('/api', createAuthorizer({
+    database,
+    jwt: options.jwt ?? resolveJwtConfig(process.env),
+    allowDevelopmentAuth,
+    allowDevelopmentSkeleton: allowSkeletonRegistrationWrites,
+  }));
+
   app.post(
     '/api/activities/:id/registrations',
-    (request, response, next) => {
-      try {
-        const user = authenticatedStudent(database, request, allowDevelopmentAuth);
-        response.locals.registrationUser = user;
-        next();
-      } catch (cause) {
-        sendDomainError(response, cause);
-      }
-    },
     registrationRawBodyParser,
     (request, response) => {
       try {
-        const user = response.locals.registrationUser as AuthUser;
+        const user = identityOf(response);
         const rawId = request.params.id;
         if (!POSITIVE_SAFE_INTEGER_ID.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
           return error(response, 400, 'INVALID_INPUT', '活动编号无效');
@@ -271,6 +268,9 @@ export function createApp(database: Database.Database, options: {
     const parsed = activitySchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
     const input = parsed.data;
+    if (!managesClub(database, identityOf(response), input.clubId)) {
+      return error(response, 403, 'FORBIDDEN', '无权在本社团创建活动');
+    }
     const startMs = parseChinaDateTimeMs(input.registrationStart);
     const endMs = parseChinaDateTimeMs(input.registrationEnd);
     if (startMs === null || endMs === null || endMs <= startMs) {
@@ -303,6 +303,9 @@ export function createApp(database: Database.Database, options: {
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
     const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as ActivityRow | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权修改其他社团的活动');
+    }
     const { expectedVersion, ...input } = parsed.data;
     if (existing.status === 'PUBLISHED' && input.capacity !== undefined) {
       return error(response, 409, 'CAPACITY_LOCKED', '活动发布后容量不可修改');
@@ -335,6 +338,9 @@ export function createApp(database: Database.Database, options: {
     const id = idFrom(request);
     const existing = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权发布其他社团的活动');
+    }
     if (existing.status === 'CANCELLED') return error(response, 409, 'INVALID_STATE', '已取消活动不可发布');
 
     const result = database.prepare("UPDATE TBL_ACTIVITY SET status = 'PUBLISHED' WHERE id = ? AND status = 'DRAFT'").run(id);
@@ -345,8 +351,11 @@ export function createApp(database: Database.Database, options: {
 
   app.delete('/api/activities/:id', (request, response) => {
     const id = idFrom(request);
-    const existing = database.prepare('SELECT id FROM TBL_ACTIVITY WHERE id = ?').get(id);
+    const existing = database.prepare('SELECT id, club_id FROM TBL_ACTIVITY WHERE id = ?').get(id) as { id: number; club_id: number } | undefined;
     if (!existing) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), existing.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权删除其他社团的活动');
+    }
     const refs = database.prepare(`
       SELECT
         (SELECT COUNT(*) FROM TBL_REGISTRATION WHERE activity_id = ?) AS registrations,
@@ -409,7 +418,7 @@ export function createApp(database: Database.Database, options: {
 
   app.delete('/api/registrations/:id', (request, response) => {
     try {
-      const user = authenticatedStudent(database, request, allowDevelopmentAuth);
+      const user = identityOf(response);
       const result = runImmediateTransaction(database, () => {
         const registration = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
         if (!registration) throw new DomainError(404, 'NOT_FOUND', '报名记录不存在');
@@ -482,6 +491,11 @@ export function createApp(database: Database.Database, options: {
   });
 
   app.get('/api/activities/:id/waitlist', (request, response) => {
+    const activity = database.prepare('SELECT club_id FROM TBL_ACTIVITY WHERE id = ?').get(idFrom(request)) as { club_id: number } | undefined;
+    if (!activity) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), activity.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权查看其他社团的候补队列');
+    }
     const rows = database.prepare("SELECT * FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'WAITLISTED' ORDER BY waitlist_seq").all(idFrom(request)) as RegistrationRow[];
     return response.json({ items: rows.map(toRegistrationResponse), total: rows.length });
   });

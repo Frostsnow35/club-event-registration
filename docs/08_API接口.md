@@ -12,7 +12,7 @@
 |---|---|
 | Base URL | `http://localhost:3000/api` |
 | 请求格式 | `application/json` |
-| 认证 | `Authorization: Bearer <token>` |
+| 认证 | `Authorization: Bearer <JWT>`；非生产环境额外兼容开发态 `Bearer user-<id>` |
 | 时间格式 | `YYYY-MM-DD HH:mm:ss`，东八区；服务端默认时钟按东八区生成，注入时钟用于固定边界测试 |
 | 分页 | `page` 从 1 起，`pageSize` 取 1–100 |
 
@@ -37,6 +37,16 @@
 | `INVALID_CREDENTIALS` | 401 | 登录时用户名不存在或密码错误（不区分两者，避免用户名枚举） |
 | `UNAUTHENTICATED` | 401 | 缺失、过期或被篡改的访问令牌 |
 | `FORBIDDEN` | 403 | 角色或本人校验失败 |
+
+### 2.2 鉴权失败与默认拒绝
+
+| 场景 | HTTP | `error.code` |
+|---|---|---|
+| 缺失、无效或过期的访问令牌 | 401 | `UNAUTHENTICATED` |
+| 角色不足、跨社团、非本人操作 | 403 | `FORBIDDEN` |
+| 未在权限矩阵中声明的端点 | 404 | `NOT_FOUND` |
+
+端点权限矩阵见 `backend/src/auth/policy.ts`；未声明端点一律在鉴权层返回 404，不做“默认放行”。
 
 ## 3. 接口清单
 
