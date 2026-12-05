@@ -31,6 +31,8 @@ export const POLICY_RULES: readonly PolicyRule[] = [
   { method: 'PATCH', pattern: /^\/activities\/\d+$/, access: roles('CLUB_ADMIN'), summary: '编辑活动' },
   { method: 'POST', pattern: /^\/activities\/\d+\/publish$/, access: roles('CLUB_ADMIN'), summary: '发布活动' },
   { method: 'DELETE', pattern: /^\/activities\/\d+$/, access: roles('CLUB_ADMIN'), summary: '删除活动' },
+  { method: 'POST', pattern: /^\/activities\/\d+\/cancel$/, access: roles('CLUB_ADMIN', 'SYS_ADMIN'), summary: '取消活动' },
+  { method: 'GET', pattern: /^\/activities\/\d+\/roster$/, access: roles('CLUB_ADMIN', 'SYS_ADMIN'), summary: '名单导出' },
   { method: 'GET', pattern: /^\/activities\/\d+\/waitlist$/, access: roles('CLUB_ADMIN', 'SYS_ADMIN'), summary: '候补队列' },
   { method: 'GET', pattern: /^\/audit-logs$/, access: roles('SYS_ADMIN', 'CLUB_ADMIN'), summary: '审计日志查询（学生 403）' },
 

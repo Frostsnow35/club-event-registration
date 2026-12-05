@@ -5,6 +5,17 @@
 
 # 迭代记录
 
+## [1.6.0] - 2026-12-05
+
+| 类别 | 内容 |
+|---|---|
+| 新增 | Issue #11：`POST /api/activities/:id/cancel`（API-010），单事务批量取消报名并逐条写 `CANCEL` 审计，重复取消幂等 |
+| 新增 | `GET /api/activities/:id/roster`（API-011），CSV 导出，列顺序固定，按状态与候补序号排序，空名单仅表头 |
+| 新增 | 权限矩阵增补取消与名单导出（CLUB_ADMIN / SYS_ADMIN），跨社团 403 |
+| 测试 | 新增 `backend/tests/activity-cancel-roster.test.ts` 7 条 |
+| 同步 | 08 补 API-010/011 状态码与 CSV 契约、02 权限矩阵、AI-026 |
+
+
 ## [1.5.2] - 2026-12-04
 
 | 类别 | 内容 |
