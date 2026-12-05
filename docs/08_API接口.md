@@ -329,6 +329,8 @@ paths:
 
 未登录 401；非学生或非本人 403；记录不存在 404。数字路径中的 0、01、超安全整数返回 400 INVALID_INPUT；未匹配权限路由的非数字路径返回 404。本人终态优先返回 409 INVALID_STATE；活动未开放返回 409 CLOSED。非法服务端时钟在 DELETE 返回 500，API-008 现有行为为 CLOSED；锁或审计故障回滚并返回 500 INTERNAL_ERROR。
 
+学生页按 registrationId 更新退出者。仅当本人记录为 ADMITTED 且理由为 PROMOTED 时显示“已递补”；WITHDRAWN 显示“已退报”，WAITLIST_LEFT 显示“已退出候补”。仅 WAITLISTED 行展示候补序号，其他行显示“—”。管理员名单和 CSV 保留历史号。 API-009 响应中的 promotedRegistrationId 标识另一条报名；退出行理由取本人退出状态。
+
 ### API-013 报名记录骨架写入
 
 该接口仅用于非生产环境的后端骨架资源 CRUD 和测试数据写入，不是学生业务报名入口。调用方必须显式提供 `status`，服务端不判断容量、不计算候补序号，也不执行报名事务；学生报名统一使用 API-008。生产环境禁用 `/api/registrations` 骨架 CRUD，避免绕过认证与名额引擎；退报统一使用 API-009。
