@@ -1,0 +1,187 @@
+Windows / Node v24.16.0 / npm 11.15.0 / HEAD b555e1f945628dcb58874c1ff4c3e837c09e9fef + issue/3 working tree
+npm run test --workspace backend -- --run tests/withdrawal.test.ts tests/withdrawal-lock.test.ts tests/registration-engine.test.ts tests/backend-skeleton.test.ts
+
+> club-event-registration-backend@1.0.0 test
+> vitest run --run tests/withdrawal.test.ts tests/withdrawal-lock.test.ts tests/registration-engine.test.ts tests/backend-skeleton.test.ts
+
+
+ RUN  v3.2.7 D:/club-event-registration/backend
+
+ ✓ tests/backend-skeleton.test.ts (6 tests) 215ms
+ ✓ tests/registration-engine.test.ts (11 tests) 578ms
+ ✓ tests/withdrawal-lock.test.ts (4 tests) 766ms
+   ✓ TC-023 退报的跨连接写锁 > 另一连接持续持有写锁时退报超时返回通用 500，且无残留  325ms
+   ✓ TC-023 退报的跨连接写锁 > 写锁在等待期内释放后，退报重读已提交的终态并返回 INVALID_STATE，不产生第二次退出  341ms
+ ✓ tests/withdrawal.test.ts (27 tests) 1414ms
+   ✓ AC-012 / TC-012 退报的权限、输入与重复请求 > 登录签发的学生 JWT 经正常入口完成退报  898ms
+
+ Test Files  4 passed (4)
+      Tests  48 passed (48)
+   Start at  16:48:12
+   Duration  3.48s (transform 405ms, setup 0ms, collect 2.75s, tests 2.97s, environment 1ms, prepare 723ms)
+
+exit=0
+npm run typecheck --workspace backend
+
+> club-event-registration-backend@1.0.0 typecheck
+> tsc --noEmit
+
+exit=0
+npm run lint
+
+> club-event-registration@1.0.1 lint
+> node scripts/run-workspace.js backend lint && node scripts/run-workspace.js frontend lint
+
+
+> club-event-registration-backend@1.0.0 lint
+> eslint . --ext .ts
+
+
+> club-event-registration-frontend@1.0.0 lint
+> eslint . --ext .ts,.vue
+
+exit=0
+npm test
+
+> club-event-registration@1.0.1 test
+> node --test scripts/auto-assign.test.js && node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test
+
+✔ 识别认领评论及常见写法 (1.189ms)
+✔ 非创建事件、PR 评论、机器人与非认领评论均跳过 (1.0452ms)
+✔ 已有 Assignee 的 Issue 不再分配 (0.1877ms)
+✔ 首位认领者被选中 (0.1768ms)
+✔ 二次校验发现已认领时不调用分配接口 (0.3984ms)
+✔ 有效认领写入 Assignee (1.1163ms)
+✔ 分配接口失败时抛出错误，便于重试与定位 (0.7021ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 145.7068
+
+> club-event-registration-backend@1.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/club-event-registration/backend
+
+ ✓ tests/time-validation.test.ts (8 tests) 4ms
+ ✓ tests/auth-config.test.ts (5 tests) 6ms
+ ✓ tests/jwt.test.ts (8 tests) 8ms
+ ✓ tests/db-migration.test.ts (3 tests) 29ms
+ ✓ tests/authz.test.ts (8 tests) 156ms
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[verify-code] target=student01 code=656123 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/clubs.test.ts (5 tests) 138ms
+ ✓ tests/audit-logs.test.ts (5 tests) 167ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 验证码只存 code_hash，明文码不落库
+[verify-code] target=student01 code=908856 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
+[verify-code] target=wrong_code code=127786 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
+[verify-code] target=expired_code code=516472 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/registration-request.test.ts (3 tests) 162ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
+[verify-code] target=expired_code code=758602 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/activity-cancel-roster.test.ts (7 tests) 169ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
+[verify-code] target=used_code code=669005 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
+[verify-code] target=used_code code=610113 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/authz-endpoints.test.ts (6 tests) 187ms
+ ✓ tests/backend-skeleton.test.ts (6 tests) 254ms
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[verify-code] target=clubadmin01 code=783728 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 同一目标只保留一个有效码：重发后旧码失效
+[verify-code] target=student01 code=245634 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/registration-engine.test.ts (11 tests) 641ms
+   ✓ registration engine > TC-004: same user repeated 100 times creates one record and returns 99 duplicates  305ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 同一目标只保留一个有效码：重发后旧码失效
+[verify-code] target=student01 code=561009 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/withdrawal-lock.test.ts (4 tests) 799ms
+   ✓ TC-023 退报的跨连接写锁 > 另一连接持续持有写锁时退报超时返回通用 500，且无残留  337ms
+   ✓ TC-023 退报的跨连接写锁 > 写锁在等待期内释放后，退报重读已提交的终态并返回 INVALID_STATE，不产生第二次退出  359ms
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[verify-code] target=sysadmin01 code=294716 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/registration-lock.test.ts (2 tests) 853ms
+   ✓ cross-connection SQLite write locks > returns a generic 500 without partial writes after busy_timeout expires  542ms
+   ✓ cross-connection SQLite write locks > waits for a released lock and commits registration plus audit atomically  309ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 验证码最多 5 次尝试，超限返回 TOO_MANY_ATTEMPTS
+[verify-code] target=student01 code=963561 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝
+[verify-code] target=student01 code=750212 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒
+[verify-code] target=student01 code=788888 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/withdrawal.test.ts (27 tests) 1481ms
+   ✓ AC-012 / TC-012 退报的权限、输入与重复请求 > 登录签发的学生 JWT 经正常入口完成退报  908ms
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
+[verify-code] target=student01 code=095918 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
+[verify-code] target=student01 code=109220 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因
+[verify-code] target=student01 code=259400 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 生产模式默认拒绝自助注册管理员账号，学生注册不受影响
+[verify-code] target=sysadmin01 code=155771 purpose=REGISTER expiresInSeconds=300
+
+stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 生产模式默认拒绝自助注册管理员账号，学生注册不受影响
+[verify-code] target=student01 code=676883 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/auth.test.ts (7 tests) 4132ms
+   ✓ AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文  1444ms
+   ✓ AC-001 注册与登录（含 API-016 验证码） > 登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒  886ms
+   ✓ AC-001 注册与登录（含 API-016 验证码） > 重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上  446ms
+   ✓ AC-001 注册与登录（含 API-016 验证码） > 密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因  870ms
+   ✓ AC-001 注册与登录（含 API-016 验证码） > 生产模式默认拒绝自助注册管理员账号，学生注册不受影响  442ms
+stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 非 console 模式不回显 devCode（生产安全）
+[verify-code] target=student01 code=824644 purpose=REGISTER expiresInSeconds=300
+
+ ✓ tests/credentials.test.ts (6 tests) 4159ms
+   ✓ AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码  535ms
+   ✓ AC-018 注册验证码与凭证安全（Issue #15） > 同一目标只保留一个有效码：重发后旧码失效  451ms
+   ✓ AC-018 注册验证码与凭证安全（Issue #15） > 连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝  3033ms
+
+ Test Files  17 passed (17)
+      Tests  121 passed (121)
+   Start at  16:48:28
+   Duration  6.75s (transform 2.14s, setup 0ms, collect 14.85s, tests 13.35s, environment 4ms, prepare 4.77s)
+
+
+> club-event-registration-frontend@1.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/club-event-registration/frontend
+
+ ✓ tests/dev-config.test.ts (2 tests) 4ms
+ ✓ tests/activity-app.test.ts (3 tests) 68ms
+ ✓ tests/my-registrations.test.ts (2 tests) 49ms
+ ✓ tests/roster-view.test.ts (7 tests) 70ms
+ ✓ tests/activity-manage.test.ts (6 tests) 110ms
+ ✓ tests/admin-views.test.ts (8 tests) 111ms
+
+ Test Files  6 passed (6)
+      Tests  28 passed (28)
+   Start at  16:48:37
+   Duration  3.47s (transform 1.17s, setup 0ms, collect 2.45s, tests 412ms, environment 8.23s, prepare 1.27s)
+
+exit=0
