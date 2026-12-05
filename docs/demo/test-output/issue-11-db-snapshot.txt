@@ -1,0 +1,38 @@
+# Issue #11 取消活动与名单导出：数据库快照与 CSV 样例
+
+- 日期：2026-12-05（东八区）
+- 环境：Node v24 / better-sqlite3 / 本地进程 PORT=4011
+- 场景：社团「计算机协会」活动「招新说明会」（容量 2），student01 已录取、student02 候补第 1 位
+- 调用：`POST /api/activities/1/cancel`（Bearer user-1，社团管理员）
+
+## 1. 取消前
+
+````text
+TBL_REGISTRATION: [{"id":1,"user_id":3,"status":"ADMITTED","waitlist_seq":null},{"id":2,"user_id":4,"status":"WAITLISTED","waitlist_seq":1}]
+TBL_ACTIVITY:     [{"id":1,"status":"PUBLISHED","capacity":2}]
+````
+
+## 2. 名单导出（取消前）
+
+文件：`docs/demo/test-output/issue-11-roster.csv`
+
+````csv
+studentNo,username,status,waitlistSeq,createdAt
+2027010101,student01,ADMITTED,,2026-12-01 10:00:00
+2027010102,student02,WAITLISTED,1,2026-12-01 10:05:00
+````
+
+## 3. 取消响应
+
+````text
+{"activityId":1,"affectedRegistrations":2,"alreadyCancelled":false}
+````
+
+## 4. 取消后
+
+````text
+TBL_REGISTRATION: [{"id":1,"user_id":3,"status":"CANCELLED","waitlist_seq":null},{"id":2,"user_id":4,"status":"CANCELLED","waitlist_seq":1}]
+TBL_ACTIVITY:     [{"id":1,"status":"CANCELLED","capacity":2}]
+TBL_AUDIT_LOG:    [{"id":1,"user_id":3,"action":"CANCEL","reason_code":"CANCELLED_BY_ADMIN","capacity_snapshot":2,"valid_count_snapshot":1,"waitlist_seq_snapshot":null},{"id":2,"user_id":4,"action":"CANCEL","reason_code":"CANCELLED_BY_ADMIN","capacity_snapshot":2,"valid_count_snapshot":1,"waitlist_seq_snapshot":1}]
+````
+
