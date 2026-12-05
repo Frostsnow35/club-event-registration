@@ -1,5 +1,5 @@
-> 文档版本：v1.0.15
-> 最后更新：2026-12-04
+> 文档版本：v1.0.16
+> 最后更新：2026-12-05
 > 作者 / 责任人：项目组
 > 状态：评审中
 > 关联文档：AGENTS.md、03_AI辅助开发过程.md
@@ -40,6 +40,8 @@
 | AI-023 | 2026-12-04 | 项目组 | Issue #15 凭证分离与验证码 | 实现 TBL_CREDENTIAL/TBL_VERIFY_CODE、API-016 注册验证码、登录失败锁定，并迁移旧库凭证 | 后端 73/73、前端 28/28、lint/typecheck 通过；TC-024 覆盖无码/错码/过期/已用/超次/重发/锁定；明文不落库 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | backend/src/auth/{credentials,verify-code}.ts、auth-router.ts、db.ts、seed.ts、tests/credentials.test.ts、08/07/04/09/追溯/CHANGELOG 文档 | 根 npm test、npm run lint、typecheck、git diff --check | 改写 | 身份/凭证分离与验证码错误码口径由人按 Issue #15 写死；AI 产出实现骨架与测试；锁定状态用 423 避免与 401 混淆 | 待关联、Issue #15 |
 
 | AI-024 | 2026-12-04 | 项目组 | Issue #12 审计查询 | 实现 API-012 按活动/动作过滤与分页、三级权限隔离、camelCase 响应与不可变约束 | 后端 78/78、lint/typecheck 通过；TC-025 覆盖四类动作、权限、分页与写接口 404 | WorkBuddy Agent / 会话默认模型（标识见 OPEN-004） | backend/src/app.ts、types.ts、auth/policy.ts、tests/audit-logs.test.ts、08/04/09/CHANGELOG 文档 | 根 npm test、npm run lint、typecheck、git diff --check | 改写 | 三级权限口径与只增不改约束由人按 Issue #12 写死；AI 产出查询骨架与测试 | 待关联、Issue #12 |
+
+| AI-025 | 2026-12-05 | 项目组 | Issue #15 安全测试与核验 | 产出凭证/验证码/鉴权/速率限制的安全测试用例骨架、密钥扫描脚本骨架与修复复验流程框架 | 用例骨架覆盖凭证（bcrypt cost/明文不落库/不进日志/不进审计/不进响应）与验证码（仅 code_hash/5 分钟过期/5 次上限/消费即失效/明文不落库）；越权矩阵 401/403、输入校验 400、速率限制锁定；扫描脚本命中告警结构与 .gitignore 校验可运行；不编造阈值与结论 | 会话默认模型（模型标识待 OPEN-004 确认） | docs/demo/ai-output/AI-025-output.md、scripts/scan-secrets.js、docs/ai-usage-record.md | 骨架结构走查、`node --check scripts/scan-secrets.js`、编号唯一性检查；判定阈值与验收结论由人复核后回填 | 改写 | 本次 AI 仅产出用例与脚本骨架，未执行测试、未判定阈值、未下验收结论；判定阈值、处置逻辑、验收结论由人填写；安全核验状态=待验收（通过/失败待人工复验后回填）；编号因 AI-012 已占用顺延为 AI-025 | 待关联、Issue #15 |
 
 ## 3. AI-001 详情
 
@@ -225,6 +227,7 @@ CI: All jobs have failed
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.16 | 2026-12-05 | 新增 AI-025：Issue #15 安全测试与核验骨架（用例骨架、密钥扫描脚本骨架、修复复验流程框架），判定阈值与验收结论留人工填写 | 项目组 | — |
 | v1.0.13 | 2026-12-04 | AI-008 至 AI-014 与 main 分支编号冲突，顺延为 AI-015 至 AI-021 并回填核验方式、三态、关联提交 | 项目组 | — |
 | v1.0.12 | 2026-12-03 | 新增 AI-021 浅色极客风主题切换记录 | 项目组 | — |
 | v1.0.11 | 2026-12-03 | 新增 AI-020 验收清理（QA）记录 | 项目组 | — |
