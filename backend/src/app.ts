@@ -383,6 +383,48 @@ export function createApp(database: Database.Database, options: {
     return response.json(activityResponse(row));
   });
 
+  app.post('/api/activities/:id/cancel', (request, response) => {
+    const id = idFrom(request);
+    try {
+      const result = runImmediateTransaction(database, () => {
+        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(id) as ActivityRow | undefined;
+        if (!activity) throw new DomainError(404, 'NOT_FOUND', '活动不存在');
+        if (!managesClub(database, identityOf(response), activity.club_id)) {
+          throw new DomainError(403, 'FORBIDDEN', '无权取消其他社团的活动');
+        }
+
+        const targets = database.prepare(`
+          SELECT id, user_id, status, waitlist_seq FROM TBL_REGISTRATION
+          WHERE activity_id = ? AND status IN ('ADMITTED', 'WAITLISTED')
+          ORDER BY id
+        `).all(id) as Array<{ id: number; user_id: number; status: string; waitlist_seq: number | null }>;
+
+        if (targets.length === 0 && activity.status === 'CANCELLED') {
+          return { activityId: id, affectedRegistrations: 0, alreadyCancelled: true };
+        }
+
+        const validCount = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
+          .get(id) as { count: number };
+        const cancelledAt = now();
+        const update = database.prepare("UPDATE TBL_REGISTRATION SET status = 'CANCELLED', reason_code = 'CANCELLED_BY_ADMIN', updated_at = ? WHERE id = ?");
+        const audit = database.prepare(`
+          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+          VALUES (?, ?, 'CANCEL', 'CANCELLED_BY_ADMIN', ?, ?, ?, ?)
+        `);
+
+        for (const registration of targets) {
+          update.run(cancelledAt, registration.id);
+          audit.run(id, registration.user_id, activity.capacity, validCount.count, registration.waitlist_seq, cancelledAt);
+        }
+        database.prepare("UPDATE TBL_ACTIVITY SET status = 'CANCELLED' WHERE id = ?").run(id);
+        return { activityId: id, affectedRegistrations: targets.length, alreadyCancelled: false };
+      });
+      return response.json(result);
+    } catch (cause) {
+      return sendDomainError(response, cause);
+    }
+  });
+
   app.delete('/api/activities/:id', (request, response) => {
     const id = idFrom(request);
     const existing = database.prepare('SELECT id, club_id FROM TBL_ACTIVITY WHERE id = ?').get(id) as { id: number; club_id: number } | undefined;
@@ -585,6 +627,41 @@ export function createApp(database: Database.Database, options: {
       ORDER BY l.id DESC LIMIT @limit OFFSET @offset
     `).all({ ...params, limit: pageSize, offset: (page - 1) * pageSize }) as AuditLogRow[];
     return response.json({ items: rows.map(toAuditLogResponse), total });
+  });
+
+  app.get('/api/activities/:id/roster', (request, response) => {
+    const id = idFrom(request);
+    const activity = database.prepare('SELECT id, club_id FROM TBL_ACTIVITY WHERE id = ?').get(id) as { id: number; club_id: number } | undefined;
+    if (!activity) return error(response, 404, 'NOT_FOUND', '活动不存在');
+    if (!managesClub(database, identityOf(response), activity.club_id)) {
+      return error(response, 403, 'FORBIDDEN', '无权导出其他社团的名单');
+    }
+
+    const rows = database.prepare(`
+      SELECT u.student_no AS studentNo, u.username AS username, r.status AS status,
+             r.waitlist_seq AS waitlistSeq, r.created_at AS createdAt
+      FROM TBL_REGISTRATION r
+      JOIN TBL_USER u ON u.id = r.user_id
+      WHERE r.activity_id = ?
+      ORDER BY CASE r.status WHEN 'ADMITTED' THEN 0 WHEN 'WAITLISTED' THEN 1 ELSE 2 END,
+               r.waitlist_seq, r.created_at
+    `).all(id) as Array<{ studentNo: string | null; username: string; status: string; waitlistSeq: number | null; createdAt: string }>;
+
+    const cell = (value: string | number | null): string => {
+      if (value === null) return '';
+      const text = String(value);
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const header = ['studentNo', 'username', 'status', 'waitlistSeq', 'createdAt'];
+    const csvLines = [
+      header.join(','),
+      ...rows.map((row) => [row.studentNo, row.username, row.status, row.waitlistSeq, row.createdAt].map(cell).join(',')),
+    ];
+    const stamp = now().replace(/[-: ]/g, '');
+    return response
+      .type('text/csv; charset=utf-8')
+      .set('Content-Disposition', `attachment; filename="activity-${id}-roster-${stamp}.csv"`)
+      .send(`${csvLines.join('\n')}\n`);
   });
 
   app.use((cause: unknown, _request: Request, response: Response, next: NextFunction) => {
