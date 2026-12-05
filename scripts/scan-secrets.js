@@ -47,7 +47,8 @@ const SCAN_RULES = [
   {
     id: 'BEARER_TOKEN',
     label: '疑似真实 Bearer Token',
-    pattern: /\bBearer\s+(\S+)/gi,
+    // 只匹配 ASCII token 字符集，说明性文字（如 `Bearer user-<userId>`）不会命中
+    pattern: /\bBearer\s+[A-Za-z0-9\-._~+/=]{20,}/gi,
     severity: 'high',
     whitelist: [
       'test-token',
@@ -88,9 +89,9 @@ const SCAN_EXTENSIONS = new Set([
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
-// 文件级白名单：纯说明文档、测试夹具、扫描脚本自身不判定为风险
+// 文件级白名单：测试夹具、扫描脚本自身不判定为风险
+// 注意：文档（.md）不整类放行——密钥泄露高发在文档与提交记录，须参与扫描
 const FILE_WHITELIST = [
-  /\.md$/,
   /\.test\.ts$/,
   /scan-secrets\.js$/,
 ];
