@@ -1,5 +1,5 @@
-> 文档版本：v1.1.0
-> 最后更新：2026-12-03
+> 文档版本：v1.2.2
+> 最后更新：2026-12-05
 > 作者 / 责任人：项目组
 > 状态：已基线
 > 关联文档：02_系统设计.md、07_数据库设计.md
@@ -325,7 +325,11 @@ paths:
 }
 ````
 
-无候补时 `promotedRegistrationId` 为 `null`。
+本人已录取且无人递补时，status 与 reasonCode 均为 WITHDRAWN；候补退出时两者均为 WAITLIST_LEFT。两种响应的 promotedRegistrationId 均为 null。上例的 31 是退出者报名 ID，33 是递补者报名 ID。合法 JSON 内的 userId 被忽略。
+
+未登录 401；非学生或非本人 403；记录不存在 404。数字路径中的 0、01、超安全整数返回 400 INVALID_INPUT；未匹配权限路由的非数字路径返回 404。本人终态优先返回 409 INVALID_STATE；活动未开放返回 409 CLOSED。非法服务端时钟在 DELETE 返回 500，API-008 现有行为为 CLOSED；锁或审计故障回滚并返回 500 INTERNAL_ERROR。
+
+学生页按 registrationId 更新退出者。仅当本人记录为 ADMITTED 且理由为 PROMOTED 时显示“已递补”；WITHDRAWN 显示“已退报”，WAITLIST_LEFT 显示“已退出候补”。仅 WAITLISTED 行展示候补序号，其他行显示“—”。管理员名单和 CSV 保留历史号。 API-009 响应中的 promotedRegistrationId 标识另一条报名；退出行理由取本人退出状态。
 
 ### API-013 报名记录骨架写入
 
@@ -401,7 +405,7 @@ studentNo,username,status,waitlistSeq,createdAt
       "action": "PROMOTE",
       "reasonCode": "PROMOTED",
       "capacitySnapshot": 10,
-      "validCountSnapshot": 9,
+      "validCountSnapshot": 10,
       "waitlistSeqSnapshot": null,
       "createdAt": "2026-12-02 10:15:00"
     }
@@ -427,7 +431,7 @@ studentNo,username,status,waitlistSeq,createdAt
 
 非生产环境的本地开发身份使用 `Authorization: Bearer user-<userId>`，服务端查询 `TBL_USER` 校验用户存在并要求角色为 `STUDENT`；前端从仓库根 `.env` 的 `VITE_DEV_USER_ID` 读取本地开发用户编号。非生产环境执行 `npm run seed` 时会幂等创建 ID 为 1 的 `dev-student` 测试账号。生产模式默认拒绝该开发身份并返回 `401 AUTH_REQUIRED`；正式登录 token 与鉴权中间件不属于本 Issue 范围，部署前必须接入正式认证。
 
-报名和退报均在 `BEGIN IMMEDIATE` 事务内完成。报名事务在写入前检查活动状态、报名窗口、重复记录和有效报名数，写入报名记录后同步写 `REGISTER` 审计日志；退报事务校验本人身份，更新为 `WITHDRAWN`，并在原事务内按候补序号最小值递补，同时写 `WITHDRAW` 与 `PROMOTE` 审计日志。非生产环境保留 API-013 至 API-014 骨架 CRUD 供测试使用；生产环境关闭 `/api/registrations` 骨架 CRUD，避免绕过业务报名和退报事务。
+报名和退报均在 `BEGIN IMMEDIATE` 事务内完成。报名事务在写入前检查活动状态、报名窗口、重复记录和有效报名数，写入报名记录后同步写 `REGISTER` 审计日志；校验本人、可退出状态及已发布活动的左闭右开报名窗口。已录取者退出转 WITHDRAWN；候补退出转 WAITLIST_LEFT。两者均保留原序号并写 WITHDRAW。只有原已录取且退后人数低于容量，才递补同活动最小候补号一人并写 PROMOTE。非生产环境保留 API-013 至 API-014 骨架 CRUD 供测试使用；生产环境关闭 `/api/registrations` 骨架 CRUD，避免绕过业务报名和退报事务。
 
 报名记录的候补形态仍使用 `TBL_REGISTRATION.status = WAITLISTED`，候补查询接口为 `GET /activities/:id/waitlist`。活动与报名记录响应字段沿用本文件既有 camelCase 示例，数据库字段沿用 `docs/07_数据库设计.md` 的 snake_case DDL。
 
@@ -435,6 +439,7 @@ studentNo,username,status,waitlistSeq,createdAt
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.2.2 | 2026-12-05 | #3 同步 API-009 和补满后的 API-012 示例 | 项目组 | — |
 | v1.2.1 | 2026-12-04 | PR #29 合并重建：API-008 严格请求体契约（认证优先、空对象、100KB、UTF-8、禁止压缩），历史候补序号按活动不复用 | 项目组 | — |
 | v1.2.0 | 2026-12-03 | Issue #10：新增 API-005 发布路由，发布后容量锁定与重复发布幂等；PATCH 单字段时间校验修正 | 项目组 | — |
 | v1.1.2 | 2026-12-03 | Issue #5：默认时钟改为东八区，和活动发布时间口径一致，修复报名窗口 8 小时偏移 | 项目组 | — |

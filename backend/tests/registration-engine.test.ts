@@ -218,10 +218,14 @@ describe('registration engine', () => {
       .expect(({ body }) => expect(body).toMatchObject({ status: 'WITHDRAWN', promotedRegistrationId: waitlisted.body.registrationId, reasonCode: 'PROMOTED' }));
 
     expect(database.prepare('SELECT status, waitlist_seq FROM TBL_REGISTRATION WHERE id = ?').get(admitted.body.registrationId)).toEqual({ status: 'WITHDRAWN', waitlist_seq: null });
-    expect(database.prepare('SELECT status, waitlist_seq, reason_code FROM TBL_REGISTRATION WHERE id = ?').get(waitlisted.body.registrationId)).toEqual({ status: 'ADMITTED', waitlist_seq: null, reason_code: 'PROMOTED' });
+    // 递补者保留历史候补号；API-008 用同活动全部非空序号计算下一个号码。
+    expect(database.prepare('SELECT status, waitlist_seq, reason_code FROM TBL_REGISTRATION WHERE id = ?').get(waitlisted.body.registrationId)).toEqual({ status: 'ADMITTED', waitlist_seq: 1, reason_code: 'PROMOTED' });
+
+    const next = await request(app).post('/api/activities/1/registrations').set(auth(3)).send({}).expect(201);
+    expect(next.body).toMatchObject({ reasonCode: 'WAITLISTED', waitlistSeq: 2 });
     expect(database.prepare("SELECT action, COUNT(*) AS count FROM TBL_AUDIT_LOG WHERE activity_id = 1 GROUP BY action ORDER BY action").all()).toEqual([
       { action: 'PROMOTE', count: 1 },
-      { action: 'REGISTER', count: 2 },
+      { action: 'REGISTER', count: 3 },
       { action: 'WITHDRAW', count: 1 },
     ]);
   });

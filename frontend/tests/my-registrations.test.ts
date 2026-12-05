@@ -3,6 +3,31 @@ import { describe, expect, it } from 'vitest';
 import MyRegistrationsView from '../src/views/MyRegistrationsView.vue';
 
 describe('student: registration status view', () => {
+  it('按本人报名 ID 应用退报结果，历史号仅在候补期间展示', async () => {
+    const base = { activityId: 9, activityTitle: '春游', waitlistSeq: 2 };
+    const registrations = [
+      { ...base, id: 71, status: 'ADMITTED', reasonCode: 'PROMOTED' },
+      { ...base, id: 72, status: 'WAITLISTED', reasonCode: 'WAITLISTED', waitlistSeq: 3 },
+      { ...base, id: 73, status: 'WITHDRAWN', reasonCode: 'PROMOTED' },
+    ];
+    const wrapper = mount(MyRegistrationsView, { props: { registrations } });
+    const rows = () => wrapper.findAll('[data-testid="registration-row"]');
+    const badges = () => rows().map(row => row.get('[data-status]').attributes('data-status'));
+    const numbers = () => rows().map(row => row.get('td.num').text());
+    expect(badges()).toEqual(['PROMOTED', 'WAITLISTED', 'WITHDRAWN']);
+    expect(numbers()).toEqual(['—', '3', '—']);
+    await wrapper.setProps({ withdrawalResult: {
+      registrationId: 71, status: 'WITHDRAWN', promotedRegistrationId: 72, reasonCode: 'PROMOTED',
+    } });
+    expect(badges()).toEqual(['WITHDRAWN', 'WAITLISTED', 'WITHDRAWN']);
+    expect(rows()[0].get('[data-testid="reason-code"]').text()).toBe('WITHDRAWN');
+    await wrapper.setProps({ withdrawalResult: {
+      registrationId: 72, status: 'WAITLIST_LEFT', promotedRegistrationId: null, reasonCode: 'WAITLIST_LEFT',
+    } });
+    expect(badges()).toEqual(['WITHDRAWN', 'WAITLIST_LEFT', 'WITHDRAWN']);
+    expect(numbers()).toEqual(['—', '—', '—']);
+  });
+
   it('renders all four badge states including the promoted result', () => {
     const wrapper = mount(MyRegistrationsView);
 

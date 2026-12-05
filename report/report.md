@@ -137,6 +137,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_registration_activity_waitlist_seq
     WHERE waitlist_seq IS NOT NULL;
 ```
 
+学生页按 registrationId 更新退出者。仅当本人记录为 ADMITTED 且理由为 PROMOTED 时显示“已递补”；WITHDRAWN 显示“已退报”，WAITLIST_LEFT 显示“已退出候补”。仅 WAITLISTED 行展示候补序号，其他行显示“—”。管理员名单和 CSV 保留历史号。 组件测试覆盖连续两次退出结果、无关行保持原值及历史号隐藏。当前学生页使用示例列表，接口结果绑定已通过组件测试，真实个人列表联调待完成。
+
 候补序号采用正安全整数 CHECK 与部分唯一索引，旧库迁移时先校验历史序号（非整数、越界、重复）再建索引，失败即阻断启动。完整字段见 `docs/07_数据库设计.md`。
 
 ### 2.4 接口与错误码

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
+import type { WithdrawalResult } from '../api';
 import StatusBadge from '../components/StatusBadge.vue';
 
-interface SampleRegistration {
+interface RegistrationItem {
   id: number;
   activityId: number;
   activityTitle: string;
@@ -11,19 +13,32 @@ interface SampleRegistration {
 }
 
 // 骨架演示数据：真实数据应来自后端本人报名记录接口。
-const rows: SampleRegistration[] = [
+const sampleRows: RegistrationItem[] = [
   { id: 31, activityId: 12, activityTitle: '招新说明会', status: 'ADMITTED', reasonCode: 'ADMITTED', waitlistSeq: null },
   { id: 33, activityId: 14, activityTitle: '摄影外拍', status: 'WAITLISTED', reasonCode: 'WAITLISTED', waitlistSeq: 5 },
   { id: 40, activityId: 15, activityTitle: '算法夜话', status: 'CANCELLED', reasonCode: 'REQ_CANCEL_TIMEOUT', waitlistSeq: null },
-  { id: 41, activityId: 16, activityTitle: '读书会', status: 'ADMITTED', reasonCode: 'PROMOTED', waitlistSeq: null },
+  { id: 41, activityId: 16, activityTitle: '读书会', status: 'ADMITTED', reasonCode: 'PROMOTED', waitlistSeq: 1 },
 ];
 
-/**
- * 递补结果映射：reasonCode 为 PROMOTED 时，徽章展示“已递补”（递补成功），否则展示报名状态。
- * PROMOTED 是 reason_code，而非 TBL_REGISTRATION.status 的枚举值，故在此派生展示态。
- */
-function badgeStatus(row: SampleRegistration): string {
-  return row.reasonCode === 'PROMOTED' ? 'PROMOTED' : row.status;
+const props = defineProps<{
+  registrations?: RegistrationItem[];
+  withdrawalResult?: WithdrawalResult;
+}>();
+
+const rows = ref<RegistrationItem[]>([]);
+watch(() => props.registrations, records => {
+  rows.value = records ?? sampleRows;
+}, { immediate: true });
+watch(() => props.withdrawalResult, result => {
+  if (!result) return;
+  // PROMOTED 描述另一人的递补；只更新退出者本人的报名和理由。
+  rows.value = rows.value.map(row => row.id === result.registrationId
+    ? { ...row, status: result.status, reasonCode: result.status }
+    : row);
+}, { immediate: true });
+
+function badgeStatus(row: RegistrationItem): string {
+  return row.status === 'ADMITTED' && row.reasonCode === 'PROMOTED' ? 'PROMOTED' : row.status;
 }
 </script>
 
@@ -55,7 +70,7 @@ function badgeStatus(row: SampleRegistration): string {
                 <span v-if="row.reasonCode" class="reason-code code" data-testid="reason-code">{{ row.reasonCode }}</span>
               </div>
             </td>
-            <td class="num">{{ row.waitlistSeq ?? '—' }}</td>
+            <td class="num">{{ row.status === 'WAITLISTED' ? (row.waitlistSeq ?? '—') : '—' }}</td>
           </tr>
         </tbody>
       </table>

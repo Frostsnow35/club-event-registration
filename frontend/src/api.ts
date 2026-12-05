@@ -256,3 +256,11 @@ export function describeError(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return `${error.code}: ${error.message}`;
   return error instanceof Error ? error.message : fallback;
 }
+
+/** API-009 成功响应；两个 ID 都指向报名记录。 */
+export interface WithdrawalResult {
+  registrationId: number;
+  status: 'WITHDRAWN' | 'WAITLIST_LEFT';
+  promotedRegistrationId: number | null;
+  reasonCode: 'WITHDRAWN' | 'WAITLIST_LEFT' | 'PROMOTED';
+}
