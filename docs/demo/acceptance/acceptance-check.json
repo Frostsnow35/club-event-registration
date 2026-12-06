@@ -1,0 +1,72 @@
+{
+  "checkedAt": "2026-12-06T06:57:41.705Z",
+  "api": "http://localhost:3000",
+  "prefix": "acc204148",
+  "activityId": 7,
+  "summary": {
+    "checks": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "results": [
+    {
+      "name": "准备 50 个独立学生账号",
+      "pass": true,
+      "detail": "实际 50 个"
+    },
+    {
+      "name": "创建并发布容量 10 活动",
+      "pass": true,
+      "detail": "活动 ID=7"
+    },
+    {
+      "name": "50 并发报名零超卖",
+      "pass": true,
+      "detail": "ADMITTED=10，WAITLISTED=40，其他=0"
+    },
+    {
+      "name": "候补序号连续且唯一",
+      "pass": true,
+      "detail": "序号 1..40，重复 0 个"
+    },
+    {
+      "name": "活动详情有效数等于容量",
+      "pass": true,
+      "detail": "validCount=10，waitlistCount=40"
+    },
+    {
+      "name": "100 次并发重复报名全部 DUPLICATE",
+      "pass": true,
+      "detail": "409=100/100"
+    },
+    {
+      "name": "退报后 FIFO 首位自动递补",
+      "pass": true,
+      "detail": "被递补 registrationId=84，期望候补首位 id=84"
+    },
+    {
+      "name": "递补写入审计日志",
+      "pass": true,
+      "detail": "PROMOTE 日志 1 条"
+    },
+    {
+      "name": "跨用户退报返回 403",
+      "pass": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "活动取消后无有效或候补记录",
+      "pass": true,
+      "detail": "取消前 51 行，取消后仍有效 0 行"
+    }
+  ],
+  "concurrencyDetail": {
+    "admitted": 10,
+    "waitlisted": 40,
+    "other": 0,
+    "waitlistSeqRange": [
+      1,
+      40
+    ]
+  }
+}

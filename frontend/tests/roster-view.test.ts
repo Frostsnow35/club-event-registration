@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import RosterView from '../src/views/RosterView.vue';
-import { buildRosterCsv, escapeCsvField, rosterCsvFilename } from '../src/utils/rosterCsv';
+import { buildRosterCsv, escapeCsvField, parseRosterCsv, rosterCsvFilename } from '../src/utils/rosterCsv';
 
 const activity = {
   id: 1,
@@ -122,5 +122,22 @@ describe('roster CSV utils', () => {
     expect(escapeCsvField('a\nb')).toBe('"a\nb"');
     expect(escapeCsvField(123)).toBe('123');
     expect(escapeCsvField(null)).toBe('');
+  });
+
+  it('parses API-011 CSV with quoted fields and empty values as null', () => {
+    const parsed = parseRosterCsv('\uFEFFstudentNo,username,status,waitlistSeq,createdAt\r\n2027010101,"student,01",ADMITTED,,\r\n2027010102,student02,WAITLISTED,3,2026-12-01 09:00:03');
+    expect(parsed.columns).toEqual(['studentNo', 'username', 'status', 'waitlistSeq', 'createdAt']);
+    expect(parsed.rows).toEqual([
+      ['2027010101', 'student,01', 'ADMITTED', null, null],
+      ['2027010102', 'student02', 'WAITLISTED', '3', '2026-12-01 09:00:03'],
+    ]);
+  });
+
+  it('round-trips columns and rows through build and parse', () => {
+    const rows: (string | number | null)[][] = [
+      ['2027010101', 'student,01', 'ADMITTED', null, '2026-12-01 09:00:03'],
+      ['2027010102', 'student"02', 'WAITLISTED', 2, '2026-12-01 09:00:04'],
+    ];
+    expect(parseRosterCsv(buildRosterCsv(columns, rows))).toEqual({ columns, rows: rows.map((row) => row.map((v) => v === null ? null : String(v))) });
   });
 });
