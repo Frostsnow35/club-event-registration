@@ -42,3 +42,37 @@ export function buildRosterCsv(columns: string[], rows: (string | number | null)
   }
   return lines.join('\r\n');
 }
+
+/** 解析单行 CSV 字段（支持双引号包裹与内部双引号翻倍）。 */
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"') {
+      if (quoted && line[index + 1] === '"') {
+        current += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === ',' && !quoted) {
+      fields.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+/** 解析 API-011 的 CSV 响应为 columns + rows；空字段归一为 null。 */
+export function parseRosterCsv(text: string): { columns: string[]; rows: (string | number | null)[][] } {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.length > 0);
+  if (lines.length === 0) return { columns: [], rows: [] };
+  const columns = parseCsvLine(lines[0]);
+  const rows = lines.slice(1).map((line) => parseCsvLine(line).map((value) => (value === '' ? null : value)));
+  return { columns, rows };
+}

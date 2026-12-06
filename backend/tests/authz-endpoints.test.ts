@@ -89,4 +89,32 @@ describe('AC-012 端点级鉴权与越权拦截', () => {
     await request(app).get('/api/activities/1/waitlist').set(ADMIN_B).expect(200);
     await request(app).get('/api/activities/1/waitlist').set(SYS_ADMIN).expect(200);
   });
+
+  it('API-017 本人报名只返回当前学生的记录并带活动信息', async () => {
+    const { app, database } = createFixture();
+    database.prepare(`
+      INSERT INTO TBL_REGISTRATION (id, activity_id, user_id, status, reason_code, waitlist_seq, created_at, updated_at)
+      VALUES (2, 2, 3, 'WAITLISTED', 'PROMOTED', 4, '2026-12-02 00:00:00', '2026-12-02 00:00:00')
+    `).run();
+    const response = await request(app).get('/api/registrations/mine').set(STUDENT).expect(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.items[0]).toMatchObject({
+      id: 2,
+      activityTitle: '社团A的活动',
+      status: 'WAITLISTED',
+      reasonCode: 'PROMOTED',
+      waitlistSeq: 4,
+      canWithdraw: true,
+    });
+    const other = await request(app).get('/api/registrations/mine').set({ Authorization: 'Bearer user-5' }).expect(200);
+    expect(other.body.total).toBe(1);
+    expect(other.body.items[0].id).toBe(1);
+  });
+
+  it('API-017 非学生角色 403，未登录 401', async () => {
+    const { app } = createFixture();
+    await request(app).get('/api/registrations/mine').expect(401);
+    await request(app).get('/api/registrations/mine').set(ADMIN_B).expect(403);
+    await request(app).get('/api/registrations/mine').set(SYS_ADMIN).expect(403);
+  });
 });

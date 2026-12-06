@@ -1,61 +1,110 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import {
+  ApiError,
+  describeError,
+  listMyRegistrations,
+  withdrawRegistration,
+  type MyRegistration,
+} from '../api';
 
-interface SampleRegistration {
-  id: number;
-  activityId: number;
-  activityTitle: string;
-  status: string;
-  reasonCode: string | null;
-  waitlistSeq: number | null;
-}
+const rows = ref<MyRegistration[]>([]);
+const total = ref(0);
+const loading = ref(true);
+const loadError = ref('');
+const actionMessage = ref('');
+const actingId = ref<number | null>(null);
 
-// 骨架演示数据：真实数据应来自后端本人报名记录接口。
-const rows: SampleRegistration[] = [
-  { id: 31, activityId: 12, activityTitle: '招新说明会', status: 'ADMITTED', reasonCode: 'ADMITTED', waitlistSeq: null },
-  { id: 33, activityId: 14, activityTitle: '摄影外拍', status: 'WAITLISTED', reasonCode: 'WAITLISTED', waitlistSeq: 5 },
-  { id: 40, activityId: 15, activityTitle: '算法夜话', status: 'CANCELLED', reasonCode: 'REQ_CANCEL_TIMEOUT', waitlistSeq: null },
-  { id: 41, activityId: 16, activityTitle: '读书会', status: 'ADMITTED', reasonCode: 'PROMOTED', waitlistSeq: null },
-];
-
-/**
- * 递补结果映射：reasonCode 为 PROMOTED 时，徽章展示“已递补”（递补成功），否则展示报名状态。
- * PROMOTED 是 reason_code，而非 TBL_REGISTRATION.status 的枚举值，故在此派生展示态。
- */
-function badgeStatus(row: SampleRegistration): string {
+function badgeStatus(row: MyRegistration): string {
   return row.reasonCode === 'PROMOTED' ? 'PROMOTED' : row.status;
 }
+
+async function load(): Promise<void> {
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const response = await listMyRegistrations();
+    rows.value = response.items;
+    total.value = response.total;
+  } catch (error) {
+    loadError.value = describeError(error, '报名记录加载失败');
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function withdraw(row: MyRegistration): Promise<void> {
+  actingId.value = row.id;
+  actionMessage.value = '';
+  try {
+    const result = await withdrawRegistration(row.id);
+    actionMessage.value = result.reasonCode === 'PROMOTED'
+      ? '退报成功，候补首位已自动递补'
+      : '退报成功';
+    await load();
+  } catch (error) {
+    actionMessage.value = error instanceof ApiError
+      ? `${error.code}: ${error.message}`
+      : describeError(error, '退报失败');
+  } finally {
+    actingId.value = null;
+  }
+}
+
+onMounted(load);
 </script>
 
 <template>
   <section class="page">
     <p class="eyebrow code">MY REGISTRATIONS</p>
     <h2 class="page-title">我的报名</h2>
-    <p class="page-desc">报名状态与反馈：状态徽章 + 等宽理由码。</p>
+    <p class="page-desc">本人报名、候补与递补状态。共 {{ total }} 条记录。</p>
+
+    <p v-if="actionMessage" class="action-message" role="status" data-testid="withdraw-message">{{ actionMessage }}</p>
+
     <div class="table-wrap">
-      <table class="table-dense">
+      <p v-if="loading" class="status-note">正在加载报名记录…</p>
+      <p v-else-if="loadError" class="status-note status-note--error" role="alert">{{ loadError }}</p>
+      <div v-else-if="rows.length === 0" class="empty-state" data-testid="my-registrations-empty">
+        <p class="empty-state__text">暂无报名记录，前往活动中心报名。</p>
+      </div>
+      <table v-else class="table-dense">
         <thead>
           <tr>
             <th>报名 ID</th>
-            <th>活动 ID</th>
             <th>活动</th>
+            <th>地点</th>
+            <th>活动时间</th>
             <th>状态</th>
             <th>候补序号</th>
+            <th>操作</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id" data-testid="registration-row">
             <td class="code">{{ row.id }}</td>
-            <td class="code">{{ row.activityId }}</td>
             <td>{{ row.activityTitle }}</td>
+            <td>{{ row.location }}</td>
+            <td class="code">{{ row.eventStart }}</td>
             <td>
               <div class="status-cell">
                 <StatusBadge :status="badgeStatus(row)" />
-                <!-- 理由码原样展示（等宽字体）：后端原值，如 REQ_CANCEL_TIMEOUT / PROMOTED。 -->
                 <span v-if="row.reasonCode" class="reason-code code" data-testid="reason-code">{{ row.reasonCode }}</span>
               </div>
             </td>
             <td class="num">{{ row.waitlistSeq ?? '—' }}</td>
+            <td>
+              <button
+                v-if="row.canWithdraw"
+                type="button"
+                class="withdraw-button"
+                :disabled="actingId === row.id"
+                :data-testid="`withdraw-${row.id}`"
+                @click="withdraw(row)"
+              >{{ actingId === row.id ? '退报中…' : '退报' }}</button>
+              <span v-else class="code muted">—</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -71,11 +120,60 @@ function badgeStatus(row: SampleRegistration): string {
   flex-wrap: wrap;
 }
 
-/* 理由码：等宽字体（硬约束），原样展示后端值。 */
 .reason-code {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
   letter-spacing: 0.04em;
+}
+
+.withdraw-button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-edge);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.withdraw-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.muted {
+  color: var(--color-ink-faint);
+}
+
+.action-message {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+
+.status-note {
+  padding: 24px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.status-note--error {
+  color: var(--color-danger);
+}
+
+.empty-state {
+  display: flex;
+  justify-content: center;
+  padding: 48px 24px;
+  color: var(--color-ink-faint);
+}
+
+.empty-state__text {
+  margin: 0;
 }
 </style>

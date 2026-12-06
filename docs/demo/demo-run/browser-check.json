@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-12-06T06:36:11.788Z",
-  "activityId": 5,
+  "checkedAt": "2026-12-06T07:32:48.293Z",
+  "activityId": 11,
   "results": [
     {
       "step": 1,
@@ -15,7 +15,7 @@
     {
       "step": 3,
       "name": "发布 10 名额活动",
-      "detail": "活动 ID=5，状态 PUBLISHED"
+      "detail": "活动 ID=11，状态 PUBLISHED"
     },
     {
       "step": 4,
@@ -24,9 +24,20 @@
     },
     {
       "step": 5,
+      "name": "我的报名",
+      "detail": "真实记录显示活动「浏览器实测-1796542362794」，包含状态与理由码"
+    },
+    {
+      "step": 6,
+      "name": "学生在界面退报",
+      "detail": "退报成功"
+    },
+    {
+      "step": 7,
       "name": "审计日志",
       "detail": "系统管理员可打开 /audit，表格渲染正常"
     }
   ],
-  "consoleErrors": []
+  "consoleErrors": [],
+  "devNoise": []
 }
