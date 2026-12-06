@@ -313,7 +313,7 @@ if (wasAdmitted) {
 | 报名唯一 | `CREATE UNIQUE INDEX idx_registration_activity_user ON TBL_REGISTRATION (activity_id, user_id)` | 重复占位 |
 | 候补序号唯一 | 部分唯一索引 `WHERE waitlist_seq IS NOT NULL` | 并发分配同序号 |
 | 序号类型与范围 | `typeof(waitlist_seq) = 'integer' AND waitlist_seq > 0 AND <= MAX_SAFE_WAITLIST_SEQ` | 文本、小数、越界序号 |
-| 容量为正 | `CHECK (capacity > 0)` | 零容量或负容量活动 |
+| 容量为正 | 检查约束 `CHECK (capacity > 0)` | 零容量或负容量活动 |
 | 旧库迁移 | 建索引前校验非整数、越界、重复序号，命中即阻断启动 | 历史脏数据静默通过 |
 | 写锁等待 | `PRAGMA busy_timeout = 5000` | 跨连接写锁下无限等待 |
 

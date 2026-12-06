@@ -3,6 +3,7 @@ node_modules/
 dist/
 build/
 coverage/
+output/
 
 # 本地配置与密钥
 .env
