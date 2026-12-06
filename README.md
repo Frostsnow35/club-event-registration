@@ -56,6 +56,21 @@ npm run build --workspace frontend
 | `clubadmin` | 社团管理员 | 建活动、发布、导出名单 |
 | `student01` | 学生 | 学号 `2027010101`，报名与退报 |
 
+## 3.1 线上演示环境
+
+线上环境由平台部署，前端构建产物由 Express 在同端口同时提供，不再区分 5173 与 3000。环境参数：
+
+| 项 | 值 |
+|---|---|
+| 域名前缀 | `club-registration` |
+| 启动入口 | `scripts/deploy-start.sh` |
+| JWT 密钥 | 每次启动随机生成，不入库 |
+| 注册验证码 | `console` 模式，响应体回显 `devCode`，便于公开演示注册 |
+| 种子账号密码 | `DemoPass2026` |
+| 原生模块 | `prebuilds/` 附带 Linux x64 预编译包，安装时直接解压到绑定目录 |
+
+演示账号密码为 `DemoPass2026`，可用 `sysadmin` / `clubadmin` / `student01` 登录，也可自行注册学生账号。
+
 ## 4. 目录结构
 
 ````text
