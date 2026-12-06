@@ -16,8 +16,9 @@ const loadError = ref('');
 const actionMessage = ref('');
 const actingId = ref<number | null>(null);
 
+// 退报人的 reasonCode 可能为 PROMOTED（描述另一人递补），徽章须按本人状态判定。
 function badgeStatus(row: MyRegistration): string {
-  return row.reasonCode === 'PROMOTED' ? 'PROMOTED' : row.status;
+  return row.status === 'ADMITTED' && row.reasonCode === 'PROMOTED' ? 'PROMOTED' : row.status;
 }
 
 async function load(): Promise<void> {
@@ -93,7 +94,8 @@ onMounted(load);
                 <span v-if="row.reasonCode" class="reason-code code" data-testid="reason-code">{{ row.reasonCode }}</span>
               </div>
             </td>
-            <td class="num">{{ row.waitlistSeq ?? '—' }}</td>
+            <!-- 历史候补号仅在当前候补行显示，避免把退报人的旧号误作当前候补号。 -->
+            <td class="num">{{ row.status === 'WAITLISTED' ? (row.waitlistSeq ?? '—') : '—' }}</td>
             <td>
               <button
                 v-if="row.canWithdraw"

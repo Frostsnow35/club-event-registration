@@ -14,7 +14,7 @@
 |---|---|---|---|---|---|
 | #1 初始化后端工程与 SQLite 迁移 | `backend/` 可启动；SQLite 表与索引迁移；种子账号 | 选 SQLite 免服务端安装，代价是单写者限制（ADR-001） | `docs/demo/test-output/` 迁移输出；PR #21 | 无 | AI-004 |
 | #2 报名名额判定与唯一约束 | API-008 事务判定；`(activity_id, user_id)` 唯一索引；满额返回 `WAITLISTED` | 零超卖交给数据库约束，不依赖应用层计数（ADR-004） | `backend/tests/registration-engine.test.ts`；PR #30 | 无 | AI-008 |
-| #3 退报与候补自动递补 | API-009 本人退报；事务内取最小候补序号转 ADMITTED；写 PROMOTE 日志 | 递补与退报同事务，失败整体回滚 | `backend/src/app.ts` 退报事务；`docs/09_验收标准.md` AC-007 | Issue 仍 OPEN，功能代码已在 main，待认领人核对验收后关闭 | AI-008 |
+| #3 退报与候补自动递补 | API-009 区分本人退报和候补退出，保留历史号 | 有空位才按 FIFO 递补；审计失败整体回滚 | [本地验证](demo/test-output/issue-3-npm-test.txt)，AC-007、AC-013 | issue/3 工作树已复跑，待认领人验收及提交评审 | AI-027 |
 | #4 前端活动列表与报名表单 | 列表、筛选、详情、报名入口、状态展示 | 前端不实现名额判定，只展示后端理由码 | `frontend/tests/activity-app.test.ts`；PR #22 | 无 | AI-005 |
 | #5 并发与边界测试用例 | TC-004/005/011/012；50 并发抢 10 名额输出归档 | 并发正确性优先，测试目标为成功数等于容量 | `docs/demo/test-output/issue-5-npm-test.txt`；PR #30 | 无 | AI-008 |
 

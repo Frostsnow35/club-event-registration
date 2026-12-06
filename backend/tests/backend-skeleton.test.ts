@@ -158,7 +158,7 @@ describe('backend skeleton', () => {
   });
 
   it('exposes registration CRUD routes without making a capacity decision', async () => {
-    const { app } = createTestApp();
+    const { app, database } = createTestApp();
     await request(app).post('/api/activities').set(ADMIN_AUTH).send({
       clubId: 1,
       title: '报名测试活动',
@@ -185,11 +185,19 @@ describe('backend skeleton', () => {
       expect(body.items).toHaveLength(1);
     });
     await request(app).patch('/api/registrations/1').send({ reasonCode: 'UPDATED' }).expect(200);
+    // 活动仍是草稿，不在报名窗口内：退报返回 CLOSED 且不写入。
+    await request(app).delete('/api/registrations/1').set('Authorization', 'Bearer user-2').expect(409).expect(({ body }) => {
+      expect(body.error.code).toBe('CLOSED');
+    });
+    expect(database.prepare('SELECT status, waitlist_seq FROM TBL_REGISTRATION WHERE id = 1').get())
+      .toEqual({ status: 'WAITLISTED', waitlist_seq: 1 });
+
+    await request(app).post('/api/activities/1/publish').set(ADMIN_AUTH).expect(200);
     await request(app).delete('/api/registrations/1').set('Authorization', 'Bearer user-2').expect(200).expect(({ body }) => {
-      expect(body).toMatchObject({ registrationId: 1, status: 'WITHDRAWN', promotedRegistrationId: null, reasonCode: 'WITHDRAWN' });
+      expect(body).toMatchObject({ registrationId: 1, status: 'WAITLIST_LEFT', promotedRegistrationId: null, reasonCode: 'WAITLIST_LEFT' });
     });
     await request(app).get('/api/registrations/1').expect(200).expect(({ body }) => {
-      expect(body).toMatchObject({ id: 1, status: 'WITHDRAWN', reasonCode: 'WITHDRAWN', waitlistSeq: null });
+      expect(body).toMatchObject({ id: 1, status: 'WAITLIST_LEFT', reasonCode: 'WAITLIST_LEFT', waitlistSeq: 1 });
     });
   });
 });

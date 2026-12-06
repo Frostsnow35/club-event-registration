@@ -178,4 +178,3 @@ ok 7 - 分配接口失败时抛出错误，便于重试与定位
 [2m      Tests [22m [1m[32m33 passed[39m[22m[90m (33)[39m
 [2m   Start at [22m 15:29:41
 [2m   Duration [22m 6.56s[2m (transform 3.82s, setup 0ms, collect 8.61s, tests 1.83s, environment 17.28s, prepare 3.98s)[22m
-

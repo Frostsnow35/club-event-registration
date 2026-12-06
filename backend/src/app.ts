@@ -144,6 +144,122 @@ function sendDomainError(response: Response, cause: unknown) {
   return error(response, 500, 'INTERNAL_ERROR', '服务端异常');
 }
 
+const isPositiveSafeInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+interface WithdrawalResult {
+  registrationId: number;
+  status: 'WITHDRAWN' | 'WAITLIST_LEFT';
+  promotedRegistrationId: number | null;
+  reasonCode: 'WITHDRAWN' | 'WAITLIST_LEFT' | 'PROMOTED';
+}
+
+/**
+ * API-009 退报事务（Issue #3）：校验、退出、条件递补与审计在同一写事务内完成，任一步失败整体回滚。
+ * 只接收路由传入的可信 userId；候补队列成员仅由 status = 'WAITLISTED' 判定。
+ */
+function withdrawRegistration(database: Database.Database, registrationId: number, userId: number, now: Clock): WithdrawalResult {
+  return runImmediateTransaction(database, () => {
+    const registration = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = @id')
+      .get({ id: registrationId }) as RegistrationRow | undefined;
+    if (!registration) throw new DomainError(404, 'NOT_FOUND', '报名记录不存在');
+    if (registration.user_id !== userId) throw new DomainError(403, 'FORBIDDEN', '只能退报本人的报名记录');
+    if (registration.status !== 'ADMITTED' && registration.status !== 'WAITLISTED') {
+      throw new DomainError(409, 'INVALID_STATE', '当前报名状态不可退报');
+    }
+
+    const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = @id')
+      .get({ id: registration.activity_id }) as ActivityRow | undefined;
+    // 报名行的外键指向不存在的活动属于数据一致性故障，回滚并按通用服务端错误返回。
+    if (!activity) throw new Error('Registration references a missing activity');
+    const timestamp = now();
+    const instantMs = parseChinaDateTimeMs(timestamp);
+    // 注入时钟自身非法属于内部配置故障；活动状态或时间不满足窗口才是业务上的 CLOSED。
+    if (instantMs === null) throw new Error('Injected clock returned an invalid timestamp');
+    if (!isRegistrationWindowOpen(activity, new Date(instantMs))) {
+      throw new DomainError(409, 'CLOSED', '活动当前不在报名窗口');
+    }
+
+    const wasAdmitted = registration.status === 'ADMITTED';
+    if (!wasAdmitted && !isPositiveSafeInteger(registration.waitlist_seq)) {
+      throw new Error('Waitlisted registration has an invalid waitlist sequence');
+    }
+    const validCount = (database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = @activityId AND status = 'ADMITTED'")
+      .get({ activityId: registration.activity_id }) as { count: number }).count;
+    const validCountAfterWithdrawal = wasAdmitted ? validCount - 1 : validCount;
+    const status = wasAdmitted ? 'WITHDRAWN' : 'WAITLIST_LEFT';
+    // 不写 waitlist_seq：退出后保留历史候补号。
+    const withdrawn = database.prepare(`
+      UPDATE TBL_REGISTRATION
+      SET status = @status, reason_code = @reasonCode, updated_at = @updatedAt
+      WHERE id = @id AND status = @expectedStatus
+    `).run({ status, reasonCode: status, updatedAt: timestamp, id: registration.id, expectedStatus: registration.status });
+    if (withdrawn.changes !== 1) throw new Error('Registration changed during withdrawal');
+
+    const insertAudit = database.prepare(`
+      INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
+      VALUES (@activityId, @userId, @action, @reasonCode, @capacity, @validCount, @waitlistSeq, @createdAt)
+    `);
+    // 快照反映本条动作完成时的有效人数，退报与递补分别记账。
+    insertAudit.run({
+      activityId: registration.activity_id,
+      userId: registration.user_id,
+      action: 'WITHDRAW',
+      reasonCode: status,
+      capacity: activity.capacity,
+      validCount: validCountAfterWithdrawal,
+      waitlistSeq: registration.waitlist_seq,
+      createdAt: timestamp,
+    });
+
+    let promotedRegistrationId: number | null = null;
+    // 已录取者退出且剩余人数低于容量才递补；候补本人退出只改变队列成员。
+    // 保留历史候补号；API-008 用同活动全部非空序号计算下一个号码。
+    if (wasAdmitted && validCountAfterWithdrawal < activity.capacity) {
+      // 选人前检查本活动的整个活跃队列，不依赖非法行的排序位置。
+      const invalidQueueRow = database.prepare(`
+        SELECT 1 FROM TBL_REGISTRATION
+        WHERE activity_id = @activityId AND status = 'WAITLISTED'
+          AND (waitlist_seq IS NULL OR typeof(waitlist_seq) <> 'integer' OR waitlist_seq < 1 OR waitlist_seq > @maxSeq)
+        LIMIT 1
+      `).get({ activityId: registration.activity_id, maxSeq: MAX_SAFE_WAITLIST_SEQ });
+      if (invalidQueueRow) throw new Error('Waitlist queue contains an invalid sequence');
+
+      const next = database.prepare(`
+        SELECT * FROM TBL_REGISTRATION
+        WHERE activity_id = @activityId AND status = 'WAITLISTED'
+        ORDER BY waitlist_seq ASC, id ASC
+        LIMIT 1
+      `).get({ activityId: registration.activity_id }) as RegistrationRow | undefined;
+      if (next) {
+        const promoted = database.prepare(`
+          UPDATE TBL_REGISTRATION
+          SET status = 'ADMITTED', reason_code = 'PROMOTED', updated_at = @updatedAt
+          WHERE id = @id AND activity_id = @activityId AND status = 'WAITLISTED'
+        `).run({ id: next.id, activityId: registration.activity_id, updatedAt: timestamp });
+        if (promoted.changes !== 1) throw new Error('Waitlisted registration changed during promotion');
+        insertAudit.run({
+          activityId: registration.activity_id,
+          userId: next.user_id,
+          action: 'PROMOTE',
+          reasonCode: 'PROMOTED',
+          capacity: activity.capacity,
+          validCount: validCount,
+          waitlistSeq: next.waitlist_seq,
+          createdAt: timestamp,
+        });
+        promotedRegistrationId = next.id;
+      }
+    }
+
+    return {
+      registrationId: registration.id,
+      status,
+      promotedRegistrationId,
+      reasonCode: promotedRegistrationId === null ? status : 'PROMOTED',
+    };
+  });
+}
+
 export function createApp(database: Database.Database, options: {
   now?: Clock;
   allowDevelopmentAuth?: boolean;
@@ -521,76 +637,18 @@ export function createApp(database: Database.Database, options: {
   });
 
   app.delete('/api/registrations/:id', (request, response) => {
+    const rawId = request.params.id;
+    if (!POSITIVE_SAFE_INTEGER_ID.test(rawId) || !Number.isSafeInteger(Number(rawId))) {
+      return error(response, 400, 'INVALID_INPUT', '报名记录编号无效');
+    }
     try {
-      const user = identityOf(response);
-      const result = runImmediateTransaction(database, () => {
-        const registration = database.prepare('SELECT * FROM TBL_REGISTRATION WHERE id = ?').get(idFrom(request)) as RegistrationRow | undefined;
-        if (!registration) throw new DomainError(404, 'NOT_FOUND', '报名记录不存在');
-        if (registration.user_id !== user.id) throw new DomainError(403, 'FORBIDDEN', '只能退报本人的报名记录');
-        if (!['ADMITTED', 'WAITLISTED'].includes(registration.status)) {
-          throw new DomainError(409, 'INVALID_STATE', '当前报名状态不可退报');
-        }
-
-        const activity = database.prepare('SELECT * FROM TBL_ACTIVITY WHERE id = ?').get(registration.activity_id) as ActivityRow;
-        const validBefore = database.prepare("SELECT COUNT(*) AS count FROM TBL_REGISTRATION WHERE activity_id = ? AND status = 'ADMITTED'")
-          .get(registration.activity_id) as { count: number };
-        const wasAdmitted = registration.status === 'ADMITTED';
-        const withdrawnAt = now();
-        database.prepare(`
-          UPDATE TBL_REGISTRATION
-          SET status = 'WITHDRAWN', waitlist_seq = NULL, reason_code = 'WITHDRAWN', updated_at = @updatedAt
-          WHERE id = @id
-        `).run({ id: registration.id, updatedAt: withdrawnAt });
-        database.prepare(`
-          INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
-          VALUES (@activityId, @userId, 'WITHDRAW', 'WITHDRAWN', @capacity, @validCount, @waitlistSeq, @createdAt)
-        `).run({
-          activityId: registration.activity_id,
-          userId: registration.user_id,
-          capacity: activity.capacity,
-          validCount: wasAdmitted ? validBefore.count - 1 : validBefore.count,
-          waitlistSeq: registration.waitlist_seq,
-          createdAt: withdrawnAt,
-        });
-
-        let promotedRegistrationId: number | null = null;
-        if (wasAdmitted) {
-          const next = database.prepare(`
-            SELECT * FROM TBL_REGISTRATION
-            WHERE activity_id = ? AND status = 'WAITLISTED'
-            ORDER BY waitlist_seq ASC, id ASC LIMIT 1
-          `).get(registration.activity_id) as RegistrationRow | undefined;
-          if (next) {
-            const promoteAt = now();
-            database.prepare(`
-              UPDATE TBL_REGISTRATION
-              SET status = 'ADMITTED', waitlist_seq = NULL, reason_code = 'PROMOTED', updated_at = @updatedAt
-              WHERE id = @id
-            `).run({ id: next.id, updatedAt: promoteAt });
-            database.prepare(`
-              INSERT INTO TBL_AUDIT_LOG (activity_id, user_id, action, reason_code, capacity_snapshot, valid_count_snapshot, waitlist_seq_snapshot, created_at)
-              VALUES (@activityId, @userId, 'PROMOTE', 'PROMOTED', @capacity, @validCount, @waitlistSeq, @createdAt)
-            `).run({
-              activityId: registration.activity_id,
-              userId: next.user_id,
-              capacity: activity.capacity,
-              validCount: validBefore.count,
-              waitlistSeq: next.waitlist_seq,
-              createdAt: promoteAt,
-            });
-            promotedRegistrationId = next.id;
-          }
-        }
-        return {
-          registrationId: registration.id,
-          status: 'WITHDRAWN',
-          promotedRegistrationId,
-          reasonCode: promotedRegistrationId === null ? 'WITHDRAWN' : 'PROMOTED',
-        };
-      });
+      const result = withdrawRegistration(database, Number(rawId), identityOf(response).id, now);
       return response.json(result);
     } catch (cause) {
-      return sendDomainError(response, cause);
+      // 退报只透传业务错误；审计写入失败、锁超时等内部故障一律返回通用服务端错误，
+      // 不按 UNIQUE / FOREIGN KEY 文本分类，避免把故障误报成业务冲突。
+      if (cause instanceof DomainError) return error(response, cause.status, cause.code, cause.message);
+      return error(response, 500, 'INTERNAL_ERROR', '服务端异常');
     }
   });
 

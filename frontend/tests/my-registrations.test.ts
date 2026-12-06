@@ -76,6 +76,31 @@ describe('student: registration status view', () => {
     }
   });
 
+  it('shows the historical waitlist number only on the active waitlist row', async () => {
+    mockApi();
+    const wrapper = mount(MyRegistrationsView);
+    await flushPromises();
+
+    const numbers = wrapper.findAll('td.num').map((cell) => cell.text());
+    expect(numbers).toEqual(['—', '5', '—', '—']);
+  });
+
+  it('keeps the withdrawn row badge and reason when another applicant is promoted', async () => {
+    mockApi({ registrationId: 31, status: 'WITHDRAWN', promotedRegistrationId: 41, reasonCode: 'PROMOTED' });
+    window.localStorage.setItem('cer.auth', JSON.stringify({ token: 'jwt-token', role: 'STUDENT', username: 'student01' }));
+    const wrapper = mount(MyRegistrationsView);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="withdraw-31"]').trigger('click');
+    await flushPromises();
+
+    // 退报接口返回的 PROMOTED 描述的是另一人递补，本人行仍按 WITHDRAWN 显示。
+    expect(wrapper.text()).toContain('退报成功');
+    const fetchMockCalls = vi.mocked(globalThis.fetch).mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(fetchMockCalls.some(([, init]) => init?.method === 'DELETE')).toBe(true);
+    expect(fetchMockCalls.filter(([url]) => url === '/api/registrations/mine').length).toBe(2);
+  });
+
   it('withdraws via API-009 and reports FIFO promotion', async () => {
     const fetchMock = mockApi();
     window.localStorage.setItem('cer.auth', JSON.stringify({ token: 'jwt-token', role: 'STUDENT', username: 'student01' }));

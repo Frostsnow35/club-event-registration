@@ -1,4 +1,4 @@
-> 文档版本：v1.0.20
+> 文档版本：v1.0.21
 > 最后更新：2026-12-06
 > 作者 / 责任人：项目组
 > 状态：评审中
@@ -48,6 +48,7 @@
 | AI-029 | 2026-12-06 | 项目组 | 本地实测接线修复 | 修复前端管理端点未携带 JWT、登录视图使用骨架 token、发布动作方法不一致，使 7 步浏览器实测可执行 | 管理端点从 `cer.auth` 读 JWT；API-002 登录把 `SYS_ADMIN` 映射为 `SYSTEM_ADMIN`；发布使用 POST；前端测试覆盖四条管理调用 | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | `frontend/src/api.ts`、`frontend/src/views/LoginView.vue`、`frontend/tests/api-auth.test.ts`、`docs/08_API接口.md` | `npm test --workspace frontend`（7 文件 30/30）、`npm run lint --workspace frontend`、`npm run build --workspace frontend`；浏览器实测见 `docs/demo/demo-run/browser-check.md` | 改写 | AI 产出接线补丁与用例骨架，人工按 API-002/005 契约确认方法、角色映射与令牌来源 | 9879875、PR #46 |
 | AI-030 | 2026-12-06 | 项目组 | 浏览器实测缺陷修复 | 修复 API-004 仍要求请求体 clubId、seed 未建社团、报名后名额计数不刷新 | POST /api/activities 不带 clubId 时按登录身份派生；seed 幂等创建「演示社团」并指派 clubadmin；报名成功后重载活动与详情；角色默认落地路由按角色映射 | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | `backend/src/app.ts`、`backend/src/seed.ts`、`backend/tests/backend-skeleton.test.ts`、`frontend/src/ActivityApp.vue`、`scripts/browser-check.mjs`、`docs/demo/demo-run/` | 后端 91/91、lint/typecheck 通过；CDP 控制 Edge 走查 5 个界面检查点，控制台错误 0；7 步演示输出归档 | 改写 | AI 产出补丁与走查脚本，人工按 API-004 契约确认 clubId 由服务端派生，并按截图复核计数刷新 | 9879875、PR #46 |
 | AI-031 | 2026-12-06 | 项目组 | 实操测试：并发与功能完备性 | 编写真实 HTTP 并发验收脚本、补齐学生本人报名闭环、修复名单 CSV 契约不一致 | `scripts/acceptance-check.mjs` 验 50 并发零超卖、100 次幂等、FIFO 递补、跨用户 403 与取消清零；新增 API-017 `/registrations/mine` 并按 user_id 隔离；报名优先用 API-002 JWT；前端「我的报名」接真实数据并支持退报；`getRoster` 按 content-type 兼容后端 CSV 与旧 JSON mock，新增 `parseRosterCsv` | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | `scripts/acceptance-check.mjs`、`scripts/role-check.mjs`、`scripts/browser-check.mjs`、`backend/src/app.ts`、`backend/src/auth/policy.ts`、`backend/tests/authz-endpoints.test.ts`、`frontend/src/api.ts`、`frontend/src/utils/rosterCsv.ts`、`frontend/src/views/MyRegistrationsView.vue`、`frontend/src/views/RosterView.vue`、`frontend/tests/`、`docs/08_API接口.md`、`docs/demo/acceptance/`、`docs/demo/demo-run/` | `npm test`（脚本 7/7、后端 93/93、前端 33/33）、lint、后端 typecheck、前端 build 通过；真实 HTTP 并发验收 10/10；CDP 走查登录→报名→我的报名→界面退报→审计 7 步，应用控制台错误 0；三角色入口走查 4/4 | 改写 | AI 产出验收脚本与补丁，人工按 API-008/009/011/017 契约核对身份来源、响应格式与权限隔离；未把 Vite HMR 的 bfcache WebSocket 噪声计为应用错误；成员姓名学号仍按 OPEN-001 待登记 | 待关联、Issue #20 后续实测 |
+| AI-032 | 2026-12-05 | 项目组 | Issue #3 退报与候补递补 | 按 Issue #3 与开发交接方案实现 API-009：修正候补退出状态、历史序号保留与退报窗口校验，补齐 FIFO 递补、本人权限、整笔回滚与并发下只释放一次名额的回归测试 | AC-006、AC-007（含 AC-013 历史序号不复用）：本人且在报名窗口内可退报，已录取者退出写 `WITHDRAWN`，候补主动退出写 `WAITLIST_LEFT`；退后人数低于容量时同一事务内取候补序号最小者转 `ADMITTED` 并写 `PROMOTE`；`WITHDRAW` / `PROMOTE` 任一步失败整笔回滚；退出与递补均保留历史候补序号且新号不复用；非本人 403、重复退报 409 `INVALID_STATE`、窗口外 409 `CLOSED` 且无写入；后端测试、typecheck、lint 通过 | ZCode / GLM-5.4 | `backend/src/app.ts`、`backend/tests/withdrawal.test.ts`、`backend/tests/{registration-engine,backend-skeleton}.test.ts`、需求/设计/数据库/API/测试/验收/追溯/CHANGELOG 文档 | `npm run test --workspace backend`、`npm run typecheck --workspace backend`、`npm run lint`、`npm test`、`git diff --check` | 改写 | 实现工具沿用预登记；后续 Codex 审阅并补最高号退出回归。Issue #3 分支定向 48/48、后端 121/121、前端 28/28（证据 docs/demo/test-output/issue-3-npm-test.txt）；合入 main 并解决冲突后全量脚本 7/7、后端 124/124、前端 35/35，lint/typecheck/build 与密钥扫描 133 文件 0 命中（证据 docs/demo/test-output/merge-issue-3-npm-test.txt、merge-issue-3-gates.txt）；三态由认领人确认 | 451fcbd、7803960、PR #45、Issue #3；合入 main 时与 AI-027 撞号顺延为 AI-032 |
 
 ## 3. AI-001 详情
 
@@ -233,6 +234,7 @@ CI: All jobs have failed
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
+| v1.0.21 | 2026-12-06 | 合入 Issue #3 退报与候补递补记录为 AI-032（原编号 AI-027 与 main 安全骨架记录撞号顺延）；同步前端「我的报名」真实数据接入与徽章/历史号展示规则 | 项目组 | — |
 | v1.0.20 | 2026-12-06 | 新增 AI-031：并发实操验收、API-017 本人报名闭环、报名真实 JWT、名单 CSV 契约兼容 | 项目组 | — |
 | v1.0.19 | 2026-12-06 | 新增 AI-030：API-004 clubId 派生、seed 演示社团、报名后计数刷新与 CDP 走查 | 项目组 | — |
 | v1.0.18 | 2026-12-06 | 新增 AI-029：前端鉴权接线与浏览器实测修复；报告与账本条数同步 | 项目组 | — |
