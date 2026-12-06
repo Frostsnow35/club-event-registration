@@ -16,10 +16,15 @@ coverage/
 *.sqlite
 *.sqlite3
 
+# 演示运行时状态（只含报名 ID，不含令牌）
+docs/demo/demo-run/.demo-state.json
+
 # 日志与系统文件
 *.log
 .DS_Store
 Thumbs.db
+
+__pycache__/
 
 # 编辑器目录
 .idea/

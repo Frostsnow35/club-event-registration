@@ -64,6 +64,9 @@ async function submitRegistration() {
       : result.reasonCode === 'WAITLISTED'
         ? `已进入候补${result.waitlistSeq ? `，当前序号 ${result.waitlistSeq}` : ''}`
         : `报名结果：${result.reasonCode}`;
+    await loadActivities();
+    const refreshed = activities.value.find((item) => item.id === selectedActivity.value?.id);
+    if (refreshed) selectedActivity.value = refreshed;
   } catch (error) {
     if (error instanceof ApiError) {
       registrationMessage.value = error.code === 'CLOSED'

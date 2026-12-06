@@ -1,0 +1,29 @@
+
+> club-event-registration-backend@1.0.0 test
+> vitest run -t TC-011
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mE:/ai辅助软件开发项目/club-event-registration/backend[39m
+
+ [2m[90m↓[39m[22m tests/auth-config.test.ts [2m([22m[2m5 tests[22m[2m | [22m[33m5 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/db-migration.test.ts [2m([22m[2m3 tests[22m[2m | [22m[33m3 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/jwt.test.ts [2m([22m[2m8 tests[22m[2m | [22m[33m8 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/time-validation.test.ts [2m([22m[2m8 tests[22m[2m | [22m[33m8 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/authz.test.ts [2m([22m[2m8 tests[22m[2m | [22m[33m8 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/registration-lock.test.ts [2m([22m[2m2 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/credentials.test.ts [2m([22m[2m6 tests[22m[2m | [22m[33m6 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/activity-cancel-roster.test.ts [2m([22m[2m7 tests[22m[2m | [22m[33m7 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/clubs.test.ts [2m([22m[2m5 tests[22m[2m | [22m[33m5 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/authz-endpoints.test.ts [2m([22m[2m6 tests[22m[2m | [22m[33m6 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/audit-logs.test.ts [2m([22m[2m5 tests[22m[2m | [22m[33m5 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/backend-skeleton.test.ts [2m([22m[2m7 tests[22m[2m | [22m[33m7 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/registration-request.test.ts [2m([22m[2m3 tests[22m[2m | [22m[33m3 skipped[39m[2m)[22m
+ [2m[90m↓[39m[22m tests/auth.test.ts [2m([22m[2m7 tests[22m[2m | [22m[33m7 skipped[39m[2m)[22m
+ [32m✓[39m tests/registration-engine.test.ts [2m([22m[2m11 tests[22m[2m | [22m[33m10 skipped[39m[2m)[22m[33m 697[2mms[22m[39m
+   [33m[2m✓[22m[39m registration engine[2m > [22mTC-011: 50 concurrent students produce 10 admitted, 40 waitlisted, and continuous queue numbers [33m 692[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[2m | [22m[33m14 skipped[39m[90m (15)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[2m | [22m[33m90 skipped[39m[90m (91)[39m
+[2m   Start at [22m 14:36:31
+[2m   Duration [22m 3.44s[2m (transform 1.36s, setup 0ms, collect 14.07s, tests 697ms, environment 6ms, prepare 4.86s)[22m
+

@@ -58,5 +58,15 @@ for (const account of SEED_ACCOUNTS) {
   console.log(`seeded account: ${account.username} (${account.role})`);
 }
 
+// 社团管理员需要一个可管理的社团，否则 API-004 无法按登录身份派生 clubId。
+const clubAdmin = users.findByUsername('clubadmin');
+if (clubAdmin) {
+  const existingClub = database.prepare('SELECT id FROM TBL_CLUB WHERE name = ?').get('演示社团');
+  if (!existingClub) {
+    database.prepare('INSERT INTO TBL_CLUB (name, admin_user_id, created_at) VALUES (?, ?, ?)')
+      .run('演示社团', clubAdmin.id, Date.now());
+  }
+}
+
 console.log(`database schema initialized at ${databasePath}; seeded ${created} account(s)`);
 database.close();

@@ -1,5 +1,5 @@
-> 文档版本：v1.0.16
-> 最后更新：2026-12-05
+> 文档版本：v1.0.19
+> 最后更新：2026-12-06
 > 作者 / 责任人：项目组
 > 状态：评审中
 > 关联文档：AGENTS.md、03_AI辅助开发过程.md
@@ -43,7 +43,10 @@
 | AI-025 | 2026-12-04 | 项目组 | Issue #9 社团与管理员指派 | 实现 API-003：系统管理员创建社团并在同一事务内把被指派账号改为 CLUB_ADMIN；权限矩阵增补 POST /clubs 仅 SYS_ADMIN | AC-002 四条：SYS_ADMIN 可建社团、被指派用户角色变为 CLUB_ADMIN、非系统管理员 403、重名 400；附带账号不存在 404 与参数 400；后端 72/72 通过 | DeepSeek Harness / deepseek-flash（标识见 OPEN-004） | `backend/src/app.ts`、`backend/src/auth/policy.ts`、`backend/tests/clubs.test.ts`、`docs/08_API接口.md`、`docs/02_系统设计.md` | `npm test --workspace backend`、`npm run lint --workspace backend`、`npm run typecheck --workspace backend` | 改写 | AI 产出路由与事务骨架；社团/管理员指派的业务边界、错误码与权限归属由人确认 | 见 PR、Issue #9 |
 | AI-026 | 2026-12-05 | 项目组 | Issue #11 取消与名单导出 | 实现 API-010 活动取消（事务批量置 CANCELLED + 逐条 CANCEL 审计 + 重复取消幂等）与 API-011 名单 CSV 导出（固定列序、状态与候补序号排序、空名单仅表头） | AC-008/AC-009：取消后无 ADMITTED/WAITLISTED、报名返回 CLOSED、重复取消 0 且不重复审计、CSV 表头与排序正确、空名单仅表头、跨社团 403、404 | DeepSeek Harness / deepseek-flash（标识见 OPEN-004） | `backend/src/app.ts`、`backend/src/auth/policy.ts`、`backend/tests/activity-cancel-roster.test.ts`、`docs/08_API接口.md`、`docs/02_系统设计.md` | `npm test --workspace backend`、`npm run lint --workspace backend`、`npm run typecheck --workspace backend` | 改写 | AI 产出取消事务、CSV 格式化与用例；取消语义、审计口径与导出列顺序由人按 AC-008/AC-009 确认 | 见 PR、Issue #11 |
 
-| AI-025 | 2026-12-05 | 项目组 | Issue #15 安全测试与核验 | 产出凭证/验证码/鉴权/速率限制的安全测试用例骨架、密钥扫描脚本骨架与修复复验流程框架 | 用例骨架覆盖凭证（bcrypt cost/明文不落库/不进日志/不进审计/不进响应）与验证码（仅 code_hash/5 分钟过期/5 次上限/消费即失效/明文不落库）；越权矩阵 401/403、输入校验 400、速率限制锁定；扫描脚本命中告警结构与 .gitignore 校验可运行；不编造阈值与结论 | 会话默认模型（模型标识待 OPEN-004 确认） | docs/demo/ai-output/AI-025-output.md、scripts/scan-secrets.js、docs/ai-usage-record.md | 骨架结构走查、`node --check scripts/scan-secrets.js`、编号唯一性检查；判定阈值与验收结论由人复核后回填 | 改写 | 本次 AI 仅产出用例与脚本骨架，未执行测试、未判定阈值、未下验收结论；判定阈值、处置逻辑、验收结论由人填写；安全核验状态=待验收（通过/失败待人工复验后回填）；编号因 AI-012 已占用顺延为 AI-025 | 待关联、Issue #15 |
+| AI-027 | 2026-12-05 | 项目组 | Issue #15 安全测试与核验 | 产出凭证/验证码/鉴权/速率限制的安全测试用例骨架、密钥扫描脚本骨架与修复复验流程框架 | 用例骨架覆盖凭证（bcrypt cost/明文不落库/不进日志/不进审计/不进响应）与验证码（仅 code_hash/5 分钟过期/5 次上限/消费即失效/明文不落库）；越权矩阵 401/403、输入校验 400、速率限制锁定；扫描脚本命中告警结构与 .gitignore 校验可运行；不编造阈值与结论 | 会话默认模型（模型标识待 OPEN-004 确认） | docs/demo/ai-output/AI-027-output.md、scripts/scan-secrets.js、docs/ai-usage-record.md | 骨架结构走查、`node --check scripts/scan-secrets.js`、编号唯一性检查；判定阈值与验收结论由人复核后回填 | 改写 | 本次 AI 仅产出用例与脚本骨架，未执行测试、未判定阈值、未下验收结论；判定阈值、处置逻辑、验收结论由人填写；安全核验状态=待验收（通过/失败待人工复验后回填）；编号因 AI-025、AI-026 已占用顺延为 AI-027 | 待关联、Issue #15 |
+| AI-028 | 2026-12-06 | 项目组 | Issue #18–#20 交付 | 补写报告第 3–7 章与 AI 使用声明，编写 7 步演示脚本与打包检查脚本，回填门禁实测输出 | 第 3 章含提示与上下文、Agent 流程、失败纠偏、人工判断；第 4 章按模块引用关键代码与 commit/PR；第 5 章逐条对应 TC-001 至 TC-015 并附 2026-12-06 实测输出；第 6–7 章来自 CHANGELOG 与真实事件；演示脚本按 docs/10 第 2 节 7 步；ZIP 脚本排除 node_modules/.env/实验素材 | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | report/report.md、docs/demo/demo-run/script.md、scripts/pack_submission.py、docs/demo/test-output/ | `npm test`（脚本 7/7、后端 91/91、前端 30/30）、`npm run lint`、后端 typecheck、前端 build、`node scripts/scan-secrets.js`（126 文件 0 命中）；`node --check` 与打包清单核对 | 改写 | AI 产出章节结构与表格初稿，人工按已关闭 Issue、PR 与实测输出改写数值、取舍和结论；不补造成员姓名学号与历史模型标识 | 待关联、Issue #18–#20 |
+| AI-029 | 2026-12-06 | 项目组 | 本地实测接线修复 | 修复前端管理端点未携带 JWT、登录视图使用骨架 token、发布动作方法不一致，使 7 步浏览器实测可执行 | 管理端点从 `cer.auth` 读 JWT；API-002 登录把 `SYS_ADMIN` 映射为 `SYSTEM_ADMIN`；发布使用 POST；前端测试覆盖四条管理调用 | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | `frontend/src/api.ts`、`frontend/src/views/LoginView.vue`、`frontend/tests/api-auth.test.ts`、`docs/08_API接口.md` | `npm test --workspace frontend`（7 文件 30/30）、`npm run lint --workspace frontend`、`npm run build --workspace frontend`；浏览器实测见 `docs/demo/demo-run/browser-check.md` | 改写 | AI 产出接线补丁与用例骨架，人工按 API-002/005 契约确认方法、角色映射与令牌来源 | 待关联、Issue #20 |
+| AI-030 | 2026-12-06 | 项目组 | 浏览器实测缺陷修复 | 修复 API-004 仍要求请求体 clubId、seed 未建社团、报名后名额计数不刷新 | POST /api/activities 不带 clubId 时按登录身份派生；seed 幂等创建「演示社团」并指派 clubadmin；报名成功后重载活动与详情；角色默认落地路由按角色映射 | WorkBuddy Agent / Tencent Hunyuan Hy（2026-12-06） | `backend/src/app.ts`、`backend/src/seed.ts`、`backend/tests/backend-skeleton.test.ts`、`frontend/src/ActivityApp.vue`、`scripts/browser-check.mjs`、`docs/demo/demo-run/` | 后端 91/91、lint/typecheck 通过；CDP 控制 Edge 走查 5 个界面检查点，控制台错误 0；7 步演示输出归档 | 改写 | AI 产出补丁与走查脚本，人工按 API-004 契约确认 clubId 由服务端派生，并按截图复核计数刷新 | 待关联、Issue #20 |
 
 ## 3. AI-001 详情
 
@@ -229,7 +232,10 @@ CI: All jobs have failed
 
 | 版本 | 日期 | 变更内容 | 变更人 | 评审人 |
 |---|---|---|---|---|
-| v1.0.16 | 2026-12-05 | 新增 AI-025：Issue #15 安全测试与核验骨架（用例骨架、密钥扫描脚本骨架、修复复验流程框架），判定阈值与验收结论留人工填写 | 项目组 | — |
+| v1.0.19 | 2026-12-06 | 新增 AI-030：API-004 clubId 派生、seed 演示社团、报名后计数刷新与 CDP 走查 | 项目组 | — |
+| v1.0.18 | 2026-12-06 | 新增 AI-029：前端鉴权接线与浏览器实测修复；报告与账本条数同步 | 项目组 | — |
+| v1.0.17 | 2026-12-06 | 新增 AI-028：Issue #18–#20 报告补写、演示脚本与打包核对；安全测试骨架由重复编号 AI-025 顺延为 AI-027 | 项目组 | — |
+| v1.0.16 | 2026-12-05 | 新增安全测试与核验骨架：Issue #15 用例骨架、密钥扫描脚本骨架、修复复验流程框架，判定阈值与验收结论留人工填写 | 项目组 | — |
 | v1.0.13 | 2026-12-04 | AI-008 至 AI-014 与 main 分支编号冲突，顺延为 AI-015 至 AI-021 并回填核验方式、三态、关联提交 | 项目组 | — |
 | v1.0.12 | 2026-12-03 | 新增 AI-021 浅色极客风主题切换记录 | 项目组 | — |
 | v1.0.11 | 2026-12-03 | 新增 AI-020 验收清理（QA）记录 | 项目组 | — |

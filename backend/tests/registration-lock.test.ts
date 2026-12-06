@@ -48,17 +48,22 @@ async function startLockWorker(dbPath: string) {
   };
 }
 
-async function runLockCase(timeout: number, releaseDelay: number, expectedStatus: number) {
+async function runLockCase(timeout: number, releaseDelay: number, expectedStatus: number, preReleaseDelay = 0) {
   const { database, dbPath, tempDir } = createFileDatabase();
   database.pragma(`busy_timeout = ${timeout}`);
   const app = createApp(database, { now: () => '2026-12-02 12:00:00' });
   const holder = await startLockWorker(dbPath);
   try {
+    // Supertest 在 then 被调用时才真正发请求，先挂 then 再计时释放锁。
     const registrationRequest = request(app)
       .post('/api/activities/1/registrations')
       .set('Authorization', 'Bearer user-1')
       .send({})
-      .expect(expectedStatus);
+      .expect(expectedStatus)
+      .then((response) => response);
+    if (preReleaseDelay > 0) {
+      await new Promise((resolve) => setTimeout(resolve, preReleaseDelay));
+    }
     const releasePromise = holder.release(releaseDelay);
     const response = await registrationRequest;
     const releasedAt = await releasePromise;
@@ -72,7 +77,7 @@ async function runLockCase(timeout: number, releaseDelay: number, expectedStatus
 
 describe('cross-connection SQLite write locks', () => {
   it('returns a generic 500 without partial writes after busy_timeout expires', async () => {
-    const result = await runLockCase(120, 400, 500);
+    const result = await runLockCase(120, 400, 500, 300);
     try {
       expect(result.response.body).toEqual({ error: { code: 'INTERNAL_ERROR', message: '服务端异常' } });
       expect(JSON.stringify(result.response.body)).not.toContain('SQLITE_BUSY');
