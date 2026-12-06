@@ -1,3 +1,5 @@
+import type { Role } from './auth/types';
+
 export interface Activity {
   id: number;
   clubId: number;
@@ -91,6 +93,31 @@ export class ApiError extends Error {
   }
 }
 
+const AUTH_STORAGE_KEY = 'cer.auth';
+
+/** 从本地会话取 JWT；管理端点必须携带，否则统一鉴权返回 401。 */
+function authHeaders(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    const token = raw ? (JSON.parse(raw) as { token?: unknown }).token : undefined;
+    return typeof token === 'string' && token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** API-002 登录：后端 role 为 SYS_ADMIN，前端路由使用 SYSTEM_ADMIN。 */
+export function loginWithPassword(username: string, password: string): Promise<{ token: string; role: Role }> {
+  return request<{ token: string; role: 'SYS_ADMIN' | 'CLUB_ADMIN' | 'STUDENT' }>('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  }).then(({ token, role }) => ({
+    token,
+    role: role === 'SYS_ADMIN' ? 'SYSTEM_ADMIN' : role,
+  }));
+}
+
 async function request<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
   const response = init ? await fetch(input, init) : await fetch(input);
   const payload = await response.json().catch(() => undefined) as {
@@ -128,13 +155,41 @@ export function listActivities(query: ActivityListQuery = {}): Promise<ListRespo
   );
 }
 
+/** API-017 学生本人报名记录（含活动标题、地点、时间与是否可退报）。 */
+export interface MyRegistration {
+  id: number;
+  activityId: number;
+  userId: number;
+  status: string;
+  waitlistSeq: number | null;
+  reasonCode: string;
+  activityTitle: string;
+  location: string;
+  eventStart: string;
+  canWithdraw: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function listMyRegistrations(): Promise<ListResponse<MyRegistration>> {
+  return request<ListResponse<MyRegistration>>('/api/registrations/mine', { headers: authHeaders() });
+}
+
+export function withdrawRegistration(id: number): Promise<{ registrationId: number; status: string; promotedRegistrationId: number | null; reasonCode: string }> {
+  return request(`/api/registrations/${id}`, { method: 'DELETE', headers: authHeaders() });
+}
+
+/**
+ * API-008 报名：优先使用 API-002 登录签发的 JWT；未登录时回退开发态身份，
+ * 保证本地未走登录流程的演示仍可提交，登录后的报名落到真实账号上。
+ */
 export function registerForActivity(activityId: number): Promise<RegistrationResult> {
   const userId = import.meta.env.VITE_DEV_USER_ID ?? '1';
   return request<RegistrationResult>(`/api/activities/${activityId}/registrations`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer user-${userId}`,
+      Authorization: authHeaders().Authorization ?? `Bearer user-${userId}`,
     },
     body: JSON.stringify({}),
   });
@@ -144,7 +199,7 @@ export function registerForActivity(activityId: number): Promise<RegistrationRes
 export function createClub(input: ClubCreateInput): Promise<Club> {
   return request<Club>('/api/clubs', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(input),
   });
 }
@@ -158,6 +213,7 @@ export function listAuditLogs(query: AuditLogQuery = {}): Promise<ListResponse<A
       page: query.page,
       pageSize: query.pageSize,
     })}`,
+    { headers: authHeaders() },
   );
 }
 
@@ -187,7 +243,7 @@ export interface ActivityUpdateInput {
 export function createActivity(input: ActivityCreateInput): Promise<Activity> {
   return request<Activity>('/api/activities', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(input),
   });
 }
@@ -195,7 +251,7 @@ export function createActivity(input: ActivityCreateInput): Promise<Activity> {
 export function updateActivity(id: number, input: ActivityUpdateInput): Promise<Activity> {
   return request<Activity>(`/api/activities/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(input),
   });
 }
@@ -203,8 +259,8 @@ export function updateActivity(id: number, input: ActivityUpdateInput): Promise<
 /** API-005 发布活动并锁定容量。 */
 export function publishActivity(id: number): Promise<Activity> {
   return request<Activity>(`/api/activities/${id}/publish`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({}),
   });
 }
@@ -213,7 +269,7 @@ export function publishActivity(id: number): Promise<Activity> {
 export function cancelActivity(id: number): Promise<Activity> {
   return request<Activity>(`/api/activities/${id}/cancel`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({}),
   });
 }
@@ -246,9 +302,26 @@ export interface RosterResponse {
   rows: (string | number | null)[][];
 }
 
-/** API-011 获取活动名单（社团管理员）。 */
-export function getRoster(activityId: number): Promise<RosterResponse> {
-  return request<RosterResponse>(`/api/activities/${activityId}/roster`);
+/**
+ * API-011 获取活动名单（社团管理员）。
+ * 后端返回 text/csv；测试与旧契约使用 JSON `{columns, rows}`，两者都兼容。
+ */
+export async function getRoster(activityId: number): Promise<RosterResponse> {
+  const response = await fetch(`/api/activities/${activityId}/roster`, { headers: authHeaders() });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => undefined) as { error?: { code?: string; message?: string } } | undefined;
+    throw new ApiError(
+      response.status,
+      payload?.error?.code ?? 'REQUEST_FAILED',
+      payload?.error?.message ?? `请求失败（${response.status}）`,
+    );
+  }
+  const contentType = response.headers?.get('content-type') ?? '';
+  if (contentType.includes('text/csv')) {
+    const { parseRosterCsv } = await import('./utils/rosterCsv');
+    return parseRosterCsv(await response.text());
+  }
+  return response.json() as Promise<RosterResponse>;
 }
 
 /** 统一错误文案：ApiError 输出原始 reason_code（code）与后端 message，其余输出兜底文案。 */

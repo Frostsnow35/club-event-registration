@@ -29,6 +29,9 @@ const activitySchema = z.object({
   description: z.string().optional().default(''),
 });
 
+/** API-004 请求体不带 clubId：社团由服务端按当前登录身份派生。 */
+const activityCreateSchema = activitySchema.omit({ clubId: true });
+
 const activityPatchSchema = activitySchema.partial().omit({ clubId: true }).extend({
   expectedVersion: z.number().int().positive().optional(),
 });
@@ -365,6 +368,28 @@ export function createApp(database: Database.Database, options: {
     },
   );
 
+  /** API-017 本人报名列表：学生查看自己的报名、候补与递补状态。 */
+  app.get('/api/registrations/mine', (request, response) => {
+    const user = identityOf(response);
+    const rows = database.prepare(`
+      SELECT r.*, a.title AS activity_title, a.location AS activity_location, a.event_start AS event_start
+      FROM TBL_REGISTRATION r
+      JOIN TBL_ACTIVITY a ON a.id = r.activity_id
+      WHERE r.user_id = ?
+      ORDER BY r.id DESC
+    `).all(user.id) as Array<RegistrationRow & { activity_title: string; activity_location: string; event_start: string }>;
+    return response.json({
+      items: rows.map((row) => ({
+        ...toRegistrationResponse(row),
+        activityTitle: row.activity_title,
+        location: row.activity_location,
+        eventStart: row.event_start,
+        canWithdraw: ['ADMITTED', 'WAITLISTED'].includes(row.status),
+      })),
+      total: rows.length,
+    });
+  });
+
   app.use(express.json({ limit: '100kb', inflate: false }));
 
   app.use('/api/auth', createAuthRouter({
@@ -415,12 +440,15 @@ export function createApp(database: Database.Database, options: {
   });
 
   app.post('/api/activities', (request, response) => {
-    const parsed = activitySchema.safeParse(request.body);
+    const parsed = activityCreateSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
-    const input = parsed.data;
-    if (!managesClub(database, identityOf(response), input.clubId)) {
+    const identity = identityOf(response);
+    const club = database.prepare('SELECT id FROM TBL_CLUB WHERE admin_user_id = ?')
+      .get(identity.id) as { id: number } | undefined;
+    if (!club || !managesClub(database, identity, club.id)) {
       return error(response, 403, 'FORBIDDEN', '无权在本社团创建活动');
     }
+    const input = { ...parsed.data, clubId: club.id };
     const startMs = parseChinaDateTimeMs(input.registrationStart);
     const endMs = parseChinaDateTimeMs(input.registrationEnd);
     if (startMs === null || endMs === null || endMs <= startMs) {

@@ -64,6 +64,29 @@ describe('backend skeleton', () => {
     await request(app).get('/api/activities/1').expect(404);
   });
 
+  it('API-004 derives clubId from the signed-in club admin instead of the request body', async () => {
+    const { app, database } = createTestApp();
+    database.prepare("INSERT INTO TBL_USER (id, username, role, created_at) VALUES (3, 'orphan', 'CLUB_ADMIN', '2026-12-01 09:00:00')").run();
+    const payload = {
+      title: '无 clubId 的活动',
+      capacity: 10,
+      registrationStart: '2026-12-01 09:00:00',
+      registrationEnd: '2026-12-05 18:00:00',
+      eventStart: '2026-12-06 14:00:00',
+      location: '教学楼 A301',
+    };
+
+    const created = await request(app).post('/api/activities').set(ADMIN_AUTH).send(payload).expect(201);
+    const row = database.prepare('SELECT club_id AS clubId FROM TBL_ACTIVITY WHERE id = ?').get(created.body.id) as { clubId: number };
+    expect(row.clubId).toBe(1);
+
+    await request(app).post('/api/activities')
+      .set('Authorization', 'Bearer user-3')
+      .send(payload)
+      .expect(403)
+      .expect(({ body }) => expect(body.error.code).toBe('FORBIDDEN'));
+  });
+
   it('TC-001 / AC-003: publishes a draft, locks capacity, and allows registration', async () => {
     const { app } = createTestApp();
     const payload = {

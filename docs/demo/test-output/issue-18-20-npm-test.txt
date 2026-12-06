@@ -1,0 +1,180 @@
+
+> club-event-registration@1.0.1 test
+> node --test scripts/auto-assign.test.js && node scripts/run-workspace.js backend test && node scripts/run-workspace.js frontend test
+
+TAP version 13
+# Subtest: 识别认领评论及常见写法
+ok 1 - 识别认领评论及常见写法
+  ---
+  duration_ms: 2.629
+  type: 'test'
+  ...
+# Subtest: 非创建事件、PR 评论、机器人与非认领评论均跳过
+ok 2 - 非创建事件、PR 评论、机器人与非认领评论均跳过
+  ---
+  duration_ms: 3.554
+  type: 'test'
+  ...
+# Subtest: 已有 Assignee 的 Issue 不再分配
+ok 3 - 已有 Assignee 的 Issue 不再分配
+  ---
+  duration_ms: 0.7644
+  type: 'test'
+  ...
+# Subtest: 首位认领者被选中
+ok 4 - 首位认领者被选中
+  ---
+  duration_ms: 0.9377
+  type: 'test'
+  ...
+# Subtest: 二次校验发现已认领时不调用分配接口
+ok 5 - 二次校验发现已认领时不调用分配接口
+  ---
+  duration_ms: 1.3838
+  type: 'test'
+  ...
+# Subtest: 有效认领写入 Assignee
+ok 6 - 有效认领写入 Assignee
+  ---
+  duration_ms: 1.177
+  type: 'test'
+  ...
+# Subtest: 分配接口失败时抛出错误，便于重试与定位
+ok 7 - 分配接口失败时抛出错误，便于重试与定位
+  ---
+  duration_ms: 2.0524
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 447.5414
+
+> club-event-registration-backend@1.0.0 test
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mE:/ai辅助软件开发项目/club-event-registration/backend[39m
+
+ [32m✓[39m tests/auth-config.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m tests/db-migration.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m tests/jwt.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m tests/time-validation.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[22m[39m[verify-code] target=student01 code=850309 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m验证码只存 code_hash，明文码不落库
+[22m[39m[verify-code] target=student01 code=499782 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m无码、错码、过期、已用分别返回对应错误码
+[22m[39m[verify-code] target=wrong_code code=358957 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m无码、错码、过期、已用分别返回对应错误码
+[22m[39m[verify-code] target=expired_code code=067980 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m无码、错码、过期、已用分别返回对应错误码
+[22m[39m[verify-code] target=expired_code code=243417 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/authz.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 712[2mms[22m[39m
+ [32m✓[39m tests/activity-cancel-roster.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 727[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-008 活动取消[2m > [22m取消活动：报名批量置 CANCELLED，写 CANCEL 审计，活动转 CANCELLED [33m 322[2mms[22m[39m
+ [32m✓[39m tests/clubs.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 558[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-002 创建社团并指派管理员[2m > [22m系统管理员创建社团，被指派用户角色变为 CLUB_ADMIN [33m 310[2mms[22m[39m
+ [32m✓[39m tests/audit-logs.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 747[2mms[22m[39m
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m无码、错码、过期、已用分别返回对应错误码
+[22m[39m[verify-code] target=used_code code=120844 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m无码、错码、过期、已用分别返回对应错误码
+[22m[39m[verify-code] target=used_code code=615805 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/registration-request.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 524[2mms[22m[39m
+ [32m✓[39m tests/authz-endpoints.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 868[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-012 端点级鉴权与越权拦截[2m > [22m未登录 401；学生调用管理员接口 403 [33m 317[2mms[22m[39m
+ [32m✓[39m tests/backend-skeleton.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1022[2mms[22m[39m
+   [33m[2m✓[22m[39m backend skeleton[2m > [22msupports activity create, list, detail, update and delete endpoints [33m 471[2mms[22m[39m
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[22m[39m[verify-code] target=clubadmin01 code=805946 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m同一目标只保留一个有效码：重发后旧码失效
+[22m[39m[verify-code] target=student01 code=613614 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m同一目标只保留一个有效码：重发后旧码失效
+[22m[39m[verify-code] target=student01 code=375312 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/registration-lock.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1880[2mms[22m[39m
+   [33m[2m✓[22m[39m cross-connection SQLite write locks[2m > [22mreturns a generic 500 without partial writes after busy_timeout expires [33m 1253[2mms[22m[39m
+   [33m[2m✓[22m[39m cross-connection SQLite write locks[2m > [22mwaits for a released lock and commits registration plus audit atomically [33m 621[2mms[22m[39m
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
+[22m[39m[verify-code] target=sysadmin01 code=996706 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m验证码最多 5 次尝试，超限返回 TOO_MANY_ATTEMPTS
+[22m[39m[verify-code] target=student01 code=176220 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝
+[22m[39m[verify-code] target=student01 code=678182 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒
+[22m[39m[verify-code] target=student01 code=843391 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/registration-engine.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 3513[2mms[22m[39m
+   [33m[2m✓[22m[39m registration engine[2m > [22mTC-004: same user repeated 100 times creates one record and returns 99 duplicates [33m 1963[2mms[22m[39m
+   [33m[2m✓[22m[39m registration engine[2m > [22mTC-011: 50 concurrent students produce 10 admitted, 40 waitlisted, and continuous queue numbers [33m 810[2mms[22m[39m
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
+[22m[39m[verify-code] target=student01 code=950456 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
+[22m[39m[verify-code] target=student01 code=102913 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因
+[22m[39m[verify-code] target=student01 code=067129 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m生产模式默认拒绝自助注册管理员账号，学生注册不受影响
+[22m[39m[verify-code] target=sysadmin01 code=623419 purpose=REGISTER expiresInSeconds=300
+
+[90mstdout[2m | tests/auth.test.ts[2m > [22m[2mAC-001 注册与登录（含 API-016 验证码）[2m > [22m[2m生产模式默认拒绝自助注册管理员账号，学生注册不受影响
+[22m[39m[verify-code] target=student01 code=442409 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/auth.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 8329[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-001 注册与登录（含 API-016 验证码）[2m > [22m三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文 [33m 3022[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-001 注册与登录（含 API-016 验证码）[2m > [22m登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒 [33m 1707[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-001 注册与登录（含 API-016 验证码）[2m > [22m重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上 [33m 876[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-001 注册与登录（含 API-016 验证码）[2m > [22m密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因 [33m 1638[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-001 注册与登录（含 API-016 验证码）[2m > [22m生产模式默认拒绝自助注册管理员账号，学生注册不受影响 [33m 871[2mms[22m[39m
+[90mstdout[2m | tests/credentials.test.ts[2m > [22m[2mAC-018 注册验证码与凭证安全（Issue #15）[2m > [22m[2m非 console 模式不回显 devCode（生产安全）
+[22m[39m[verify-code] target=student01 code=197073 purpose=REGISTER expiresInSeconds=300
+
+ [32m✓[39m tests/credentials.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 8379[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-018 注册验证码与凭证安全（Issue #15）[2m > [22m验证码只存 code_hash，明文码不落库 [33m 319[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-018 注册验证码与凭证安全（Issue #15）[2m > [22m无码、错码、过期、已用分别返回对应错误码 [33m 1188[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-018 注册验证码与凭证安全（Issue #15）[2m > [22m同一目标只保留一个有效码：重发后旧码失效 [33m 945[2mms[22m[39m
+   [33m[2m✓[22m[39m AC-018 注册验证码与凭证安全（Issue #15）[2m > [22m连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝 [33m 5746[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m      Tests [22m [1m[32m93 passed[39m[22m[90m (93)[39m
+[2m   Start at [22m 15:29:23
+[2m   Duration [22m 12.21s[2m (transform 2.21s, setup 0ms, collect 17.81s, tests 27.41s, environment 11ms, prepare 8.76s)[22m
+
+
+> club-event-registration-frontend@1.0.0 test
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mE:/ai辅助软件开发项目/club-event-registration/frontend[39m
+
+ [32m✓[39m tests/dev-config.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/api-auth.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m tests/roster-view.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 301[2mms[22m[39m
+ [32m✓[39m tests/activity-app.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 285[2mms[22m[39m
+ [32m✓[39m tests/my-registrations.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 307[2mms[22m[39m
+ [32m✓[39m tests/activity-manage.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 467[2mms[22m[39m
+ [32m✓[39m tests/admin-views.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 427[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[32m33 passed[39m[22m[90m (33)[39m
+[2m   Start at [22m 15:29:41
+[2m   Duration [22m 6.56s[2m (transform 3.82s, setup 0ms, collect 8.61s, tests 1.83s, environment 17.28s, prepare 3.98s)[22m

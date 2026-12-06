@@ -53,6 +53,8 @@
 
 端点权限矩阵见 `backend/src/auth/policy.ts`；未声明端点一律在鉴权层返回 404，不做“默认放行”。
 
+前端 `frontend/src/api.ts` 所有需要身份的端点（报名、退报、本人报名、建社团、活动增删改发布取消、审计查询、名单导出）均优先附带 API-002 登录签发的 JWT；未登录时报名回退 `VITE_DEV_USER_ID` 对应的 `Bearer user-<id>` 开发身份。登录视图把后端 `SYS_ADMIN` 映射为前端路由使用的 `SYSTEM_ADMIN`。
+
 ## 3. 接口清单
 
 | 编号 | 方法 | 路径 | 角色 | 说明 |
@@ -61,7 +63,7 @@
 | API-002 | POST | `/auth/login` | 公开 | 登录取 token |
 | API-003 | POST | `/clubs` | 系统管理员 | 创建社团并指派管理员 |
 | API-004 | POST | `/activities` | 社团管理员 | 创建活动草稿 |
-| API-005 | PATCH | `/activities/:id/publish` | 社团管理员 | 发布活动并锁定容量 |
+| API-005 | POST | `/activities/:id/publish` | 社团管理员 | 发布活动并锁定容量 |
 | API-006 | GET | `/activities` | 全部 | 活动列表与筛选 |
 | API-007 | GET | `/activities/:id` | 全部 | 活动详情 |
 | API-008 | POST | `/activities/:id/registrations` | 学生 | 报名 |
@@ -73,6 +75,7 @@
 | API-014 | GET/PATCH | `/registrations/:id` | 内部骨架 | 非生产环境报名记录查询与修改；生产禁用骨架 CRUD，退报统一走 API-009 |
 | API-015 | GET | `/activities/:id/waitlist` | 社团管理员 | 查询 `WAITLISTED` 记录 |
 | API-016 | GET | `/auth/verify-code?username=<用户名>` | 公开 | 获取注册验证码（5 分钟有效） |
+| API-017 | GET | `/registrations/mine` | 学生 | 查询本人报名、候补与递补状态 |
 
 ## 4. 接口详情
 
@@ -330,6 +333,34 @@ paths:
 未登录 401；非学生或非本人 403；记录不存在 404。数字路径中的 0、01、超安全整数返回 400 INVALID_INPUT；未匹配权限路由的非数字路径返回 404。本人终态优先返回 409 INVALID_STATE；活动未开放返回 409 CLOSED。非法服务端时钟在 DELETE 返回 500，API-008 现有行为为 CLOSED；锁或审计故障回滚并返回 500 INTERNAL_ERROR。
 
 学生页按 registrationId 更新退出者。仅当本人记录为 ADMITTED 且理由为 PROMOTED 时显示“已递补”；WITHDRAWN 显示“已退报”，WAITLIST_LEFT 显示“已退出候补”。仅 WAITLISTED 行展示候补序号，其他行显示“—”。管理员名单和 CSV 保留历史号。 API-009 响应中的 promotedRegistrationId 标识另一条报名；退出行理由取本人退出状态。
+
+### API-017 查询本人报名
+
+请求：`GET /api/registrations/mine`，需携带学生 JWT。响应 `200`：
+
+````json
+{
+  "items": [
+    {
+      "id": 41,
+      "activityId": 16,
+      "userId": 7,
+      "status": "ADMITTED",
+      "waitlistSeq": null,
+      "reasonCode": "PROMOTED",
+      "activityTitle": "读书会",
+      "location": "C303",
+      "eventStart": "2026-12-31 19:00:00",
+      "canWithdraw": true,
+      "createdAt": "2026-12-06 10:03:00",
+      "updatedAt": "2026-12-06 10:03:00"
+    }
+  ],
+  "total": 1
+}
+````
+
+`canWithdraw` 仅在 `ADMITTED` 或 `WAITLISTED` 时为 `true`。查询严格按 `user_id` 隔离，非学生角色 403，未登录 401。前端「我的报名」页用本接口替换骨架数据，退报走 API-009。
 
 ### API-013 报名记录骨架写入
 

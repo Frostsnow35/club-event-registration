@@ -1,99 +1,77 @@
 # Issue #11 取消与名单导出：测试输出
-````
+
 - 日期：2026-12-05（东八区）
 - 命令：npm test --workspace backend
 - 覆盖：TC-010（取消与审计）、TC-014（名单导出 CSV）
 - 用例文件：backend/tests/activity-cancel-roster.test.ts
-````
+- 脱敏说明：控制台一次性验证码已替换为 `<redacted>`（仅本地 console 模式的测试码，非生产凭证）
+
 ````text
 > club-event-registration-backend@1.0.0 test
 > vitest run
-````
  RUN  v3.2.7 C:/Users/30386/Documents/club-event-registration/backend
-````
  ✓ tests/time-validation.test.ts (8 tests) 2ms
  ✓ tests/auth-config.test.ts (5 tests) 4ms
  ✓ tests/jwt.test.ts (8 tests) 5ms
  ✓ tests/db-migration.test.ts (3 tests) 35ms
  ✓ tests/authz.test.ts (8 tests) 120ms
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
-[verify-code] target=student01 code=663386 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/registration-request.test.ts (3 tests) 129ms
  ✓ tests/audit-logs.test.ts (5 tests) 157ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 验证码只存 code_hash，明文码不落库
-[verify-code] target=student01 code=730715 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
-[verify-code] target=clubadmin01 code=754275 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=clubadmin01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/activity-cancel-roster.test.ts (7 tests) 146ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
-[verify-code] target=wrong_code code=426529 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=wrong_code code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/authz-endpoints.test.ts (6 tests) 170ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
-[verify-code] target=expired_code code=991506 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=expired_code code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
-[verify-code] target=expired_code code=608711 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=expired_code code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/clubs.test.ts (5 tests) 168ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
-[verify-code] target=used_code code=668358 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=used_code code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码
-[verify-code] target=used_code code=893486 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=used_code code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/backend-skeleton.test.ts (6 tests) 215ms
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文
-[verify-code] target=sysadmin01 code=267332 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=sysadmin01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/registration-engine.test.ts (11 tests) 447ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 同一目标只保留一个有效码：重发后旧码失效
-[verify-code] target=student01 code=145546 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 同一目标只保留一个有效码：重发后旧码失效
-[verify-code] target=student01 code=303389 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒
-[verify-code] target=student01 code=589426 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 验证码最多 5 次尝试，超限返回 TOO_MANY_ATTEMPTS
-[verify-code] target=student01 code=984189 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝
-[verify-code] target=student01 code=799899 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/registration-lock.test.ts (2 tests) 846ms
    ✓ cross-connection SQLite write locks > returns a generic 500 without partial writes after busy_timeout expires  539ms
    ✓ cross-connection SQLite write locks > waits for a released lock and commits registration plus audit atomically  306ms
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
-[verify-code] target=student01 code=846266 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 重复用户名返回 400 DUPLICATE_USERNAME，且验证码不被浪费在已存在账号上
-[verify-code] target=student01 code=326869 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因
-[verify-code] target=student01 code=584444 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 生产模式默认拒绝自助注册管理员账号，学生注册不受影响
-[verify-code] target=sysadmin01 code=578391 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=sysadmin01 code=<redacted> purpose=REGISTER expiresInSeconds=300
 stdout | tests/auth.test.ts > AC-001 注册与登录（含 API-016 验证码） > 生产模式默认拒绝自助注册管理员账号，学生注册不受影响
-[verify-code] target=student01 code=441491 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/auth.test.ts (7 tests) 2277ms
    ✓ AC-001 注册与登录（含 API-016 验证码） > 三种角色各注册一个账号，凭证以 bcrypt cost 12 分离落库且不含明文  867ms
    ✓ AC-001 注册与登录（含 API-016 验证码） > 登录返回可校验的 JWT，claims 与账号一致且有效期为 3600 秒  442ms
    ✓ AC-001 注册与登录（含 API-016 验证码） > 密码错误与用户名不存在都返回 401 INVALID_CREDENTIALS，不区分具体原因  501ms
 stdout | tests/credentials.test.ts > AC-018 注册验证码与凭证安全（Issue #15） > 非 console 模式不回显 devCode（生产安全）
-[verify-code] target=student01 code=676533 purpose=REGISTER expiresInSeconds=300
-````
+[verify-code] target=student01 code=<redacted> purpose=REGISTER expiresInSeconds=300
  ✓ tests/credentials.test.ts (6 tests) 2292ms
    ✓ AC-018 注册验证码与凭证安全（Issue #15） > 无码、错码、过期、已用分别返回对应错误码  331ms
    ✓ AC-018 注册验证码与凭证安全（Issue #15） > 连续 5 次登录失败锁定 15 分钟，锁定期间正确密码也拒绝  1585ms
-````
  Test Files  15 passed (15)
       Tests  90 passed (90)
    Start at  13:59:48

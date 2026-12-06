@@ -37,6 +37,7 @@ export const POLICY_RULES: readonly PolicyRule[] = [
   { method: 'GET', pattern: /^\/audit-logs$/, access: roles('SYS_ADMIN', 'CLUB_ADMIN'), summary: '审计日志查询（学生 403）' },
 
   { method: 'POST', pattern: /^\/activities\/\d+\/registrations$/, access: roles('STUDENT'), summary: '报名' },
+  { method: 'GET', pattern: /^\/registrations\/mine$/, access: roles('STUDENT'), summary: '查询本人报名与递补状态' },
   { method: 'DELETE', pattern: /^\/registrations\/\d+$/, access: roles('STUDENT'), summary: '退报（本人校验由端点负责）' },
 
   { method: 'POST', pattern: /^\/registrations$/, access: { kind: 'development-only' }, summary: '内部骨架写入（仅非生产）' },

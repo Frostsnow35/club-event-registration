@@ -1,0 +1,87 @@
+{
+  "activityId": 5,
+  "admitted": 9,
+  "waitlisted": 1,
+  "registrations": [
+    {
+      "username": "demo_s01",
+      "registrationId": 14,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 2
+    },
+    {
+      "username": "demo_s02",
+      "registrationId": 15,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 3
+    },
+    {
+      "username": "demo_s03",
+      "registrationId": 16,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 4
+    },
+    {
+      "username": "demo_s04",
+      "registrationId": 17,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 5
+    },
+    {
+      "username": "demo_s05",
+      "registrationId": 18,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 6
+    },
+    {
+      "username": "demo_s06",
+      "registrationId": 19,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 7
+    },
+    {
+      "username": "demo_s07",
+      "registrationId": 20,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 8
+    },
+    {
+      "username": "demo_s08",
+      "registrationId": 21,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 9
+    },
+    {
+      "username": "demo_s09",
+      "registrationId": 22,
+      "reasonCode": "ADMITTED",
+      "waitlistSeq": null,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 10
+    },
+    {
+      "username": "demo_s10",
+      "registrationId": 23,
+      "reasonCode": "WAITLISTED",
+      "waitlistSeq": 1,
+      "capacitySnapshot": 10,
+      "validCountSnapshot": 10
+    }
+  ]
+}
