@@ -62,6 +62,7 @@ npm run build --workspace frontend
 
 | 项 | 值 |
 |---|---|
+| 分享链接 | https://club-registration-61229.app.workbuddy.host/?sharecode=YSVVVFPWMA |
 | 域名前缀 | `club-registration` |
 | 启动入口 | `scripts/deploy-start.sh` |
 | JWT 密钥 | 每次启动随机生成，不入库 |
