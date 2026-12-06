@@ -24,6 +24,10 @@ await new Promise((resolve, reject) => {
 let nextId = 1;
 const pending = new Map();
 const consoleErrors = [];
+const devNoise = [];
+const isDevNoise = (text) => /WebSocket connection to|Back-Forward Cache|\[vite\]/i.test(text);
+/** Vite HMR 的临时 token 不进入证据文件，保留噪声可诊断性但脱敏。 */
+const maskDevNoise = (text) => text.replace(/token=[^'"?\s]+/g, 'token=***');
 socket.addEventListener('message', (event) => {
   const message = JSON.parse(event.data);
   if (message.id && pending.has(message.id)) {
@@ -33,14 +37,15 @@ socket.addEventListener('message', (event) => {
     else resolve(message.result);
     return;
   }
+  const record = (kind, text) => (isDevNoise(text) ? devNoise : consoleErrors).push(`${kind}: ${maskDevNoise(text)}`);
   if (message.method === 'Runtime.exceptionThrown') {
-    consoleErrors.push(`exception: ${message.params.exceptionDetails.text}`);
+    record('exception', message.params.exceptionDetails.text);
   }
   if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') {
-    consoleErrors.push(`log: ${message.params.entry.text}`);
+    record('log', message.params.entry.text);
   }
   if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
-    consoleErrors.push(`console: ${message.params.args.map((arg) => arg.value ?? arg.description).join(' ')}`);
+    record('console', message.params.args.map((arg) => arg.value ?? arg.description).join(' '));
   }
 });
 
@@ -150,6 +155,28 @@ try {
   await screenshot('UI-20-registration');
   step('学生报名', `前端展示：${message}`);
 
+  await send('Page.navigate', { url: `${FRONTEND}/my-registrations` });
+  await waitFor("location.pathname === '/my-registrations' && !!document.querySelector('[data-testid=registration-row]')", '我的报名');
+  const myRegistration = await evaluate("document.querySelector('[data-testid=registration-row]')?.innerText ?? ''");
+  if (!myRegistration.includes(activityTitle)) throw new Error(`我的报名未显示刚创建的活动：${myRegistration}`);
+  await screenshot('UI-20-my-registrations');
+  step('我的报名', `真实记录显示活动「${activityTitle}」，包含状态与理由码`);
+
+  // 找到刚报名的那一行并退报，验证「我的报名」不是只读展示。
+  await evaluate(`(() => {
+    const row = Array.from(document.querySelectorAll('[data-testid=registration-row]'))
+      .find((node) => node.textContent.includes(${JSON.stringify(activityTitle)}));
+    if (!row) throw new Error('未找到本次报名的记录');
+    row.querySelector('button[data-testid^=withdraw-]').click();
+  })()`);
+  await waitFor(`(() => {
+    const message = document.querySelector('[data-testid=withdraw-message]');
+    return !!message && message.textContent.includes('退报成功');
+  })()`, '退报结果');
+  const withdrawMessage = await evaluate("document.querySelector('[data-testid=withdraw-message]')?.textContent ?? ''");
+  await screenshot('UI-20-withdraw');
+  step('学生在界面退报', withdrawMessage);
+
   await clickText('退出');
   await waitFor("location.pathname === '/login'", '退出学生账号');
   await clickText('以系统管理员登录');
@@ -164,6 +191,7 @@ try {
     activityId,
     results,
     consoleErrors,
+    devNoise,
   }, null, 2)}\n`, 'utf8');
   await writeFile(`${EVIDENCE}browser-check.md`, [
     '# 浏览器实测记录',
@@ -175,10 +203,11 @@ try {
     '|---|---|---|',
     ...results.map((item) => `| ${item.step} | ${item.name} | ${item.detail} |`),
     '',
-    `控制台错误：${consoleErrors.length === 0 ? '无' : consoleErrors.join('；')}`,
+    `应用控制台错误：${consoleErrors.length === 0 ? '无' : consoleErrors.join('；')}`,
+    `开发服务器噪声：${devNoise.length === 0 ? '无' : devNoise.join('；')}`,
     '',
   ].join('\n'), 'utf8');
-  console.log(`控制台错误：${consoleErrors.length}`);
+  console.log(`应用控制台错误：${consoleErrors.length}；开发服务器噪声：${devNoise.length}`);
 } catch (cause) {
   console.error(`[browser-check] ${cause.message}`);
   await writeFile(`${EVIDENCE}browser-check-error.txt`, `${new Date().toISOString()} ${cause.message}\n`, 'utf8');

@@ -4,7 +4,7 @@
 
 # 现场演示脚本（7 步）
 
-本次按用户决定跳过答辩预演记录，改为本地启动 + 浏览器实测。浏览器实际走查结果写入同目录 `browser-check.md`，截图命名 `UI-20-<视图>.png`。
+本次按用户决定跳过答辩预演记录，改为本地启动 + 浏览器实测。浏览器实际走查结果写入同目录 `browser-check.md`，截图命名 `UI-20-<视图>.png`。补充实操验收：`scripts/acceptance-check.mjs`（真实 HTTP 并发与业务规则）、`scripts/role-check.mjs`（三角色界面入口），结果分别写入 `docs/demo/acceptance/` 与同目录 `role-check.md`。
 
 ## 前置条件
 
@@ -30,6 +30,14 @@
 | 5 | 运行并发测试 | `npm test --workspace backend -- -t TC-011` | `ADMITTED` 10、`WAITLISTED` 40、库内有效数 10 | `TC-011.txt` |
 | 6 | 查看审计日志 | 浏览器登录 `sysadmin` → `/audit`；`node scripts/demo-flow.mjs audit <活动ID>` | `REGISTER` / `WITHDRAW` / `PROMOTE` 三类齐全 | `UI-20-audit.png`、`demo-run-audit.json` |
 | 7 | 展示 AI 使用记录 | 打开 `docs/ai-usage-record.md` | 任务、工具与模型、输入输出位置、三态、关联提交可查 | 账本 AI-028 |
+
+补充验收（不计入 7 步，用于实操核对）：
+
+| 项 | 命令 | 观察点 | 证据 |
+|---|---|---|---|
+| 并发与业务规则 | `node scripts/acceptance-check.mjs` | 50 并发 10 成功 40 候补、100 次幂等、FIFO 递补、跨用户 403、取消清零，10/10 | `docs/demo/acceptance/acceptance-check.md` |
+| 三角色界面入口 | `node scripts/role-check.mjs` | 建社团、全局筛选、名单导出可用、取消二次确认，4/4 | `role-check.md`、`ROLE-20-*.png` |
+| 学生本人报名闭环 | `node scripts/browser-check.mjs` | 登录→报名→我的报名→界面退报→审计，应用控制台错误 0 | `browser-check.md`、`UI-20-my-registrations.png`、`UI-20-withdraw.png` |
 
 ## 步骤详情
 

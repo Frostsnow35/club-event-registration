@@ -155,7 +155,7 @@ onMounted(loadAll);
 
     <div class="table-wrap" data-testid="roster-table">
       <p v-if="loading" class="status-note">正在加载名单…</p>
-      <p v-else-if="loadError" class="status-note status-note--error" role="alert">{{ loadError }}</p>
+      <p v-else-if="loadError" class="status-note status-note--error" role="alert" data-testid="roster-error">{{ loadError }}</p>
       <div v-else-if="visibleRows.length === 0" class="empty-state" data-testid="roster-empty-state">
         <p class="empty-state__text">{{ activeTab === 'waitlist' ? '当前没有候补记录' : '当前没有名单记录' }}</p>
       </div>
