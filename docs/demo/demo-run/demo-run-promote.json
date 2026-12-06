@@ -1,0 +1,9 @@
+{
+  "withdrawnBy": "demo_s01",
+  "result": {
+    "registrationId": 14,
+    "status": "WITHDRAWN",
+    "promotedRegistrationId": 23,
+    "reasonCode": "PROMOTED"
+  }
+}

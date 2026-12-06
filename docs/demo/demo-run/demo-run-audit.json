@@ -1,0 +1,9 @@
+{
+  "activityId": 5,
+  "total": 13,
+  "byAction": {
+    "PROMOTE": 1,
+    "WITHDRAW": 1,
+    "REGISTER": 11
+  }
+}

@@ -29,6 +29,9 @@ const activitySchema = z.object({
   description: z.string().optional().default(''),
 });
 
+/** API-004 请求体不带 clubId：社团由服务端按当前登录身份派生。 */
+const activityCreateSchema = activitySchema.omit({ clubId: true });
+
 const activityPatchSchema = activitySchema.partial().omit({ clubId: true }).extend({
   expectedVersion: z.number().int().positive().optional(),
 });
@@ -299,12 +302,15 @@ export function createApp(database: Database.Database, options: {
   });
 
   app.post('/api/activities', (request, response) => {
-    const parsed = activitySchema.safeParse(request.body);
+    const parsed = activityCreateSchema.safeParse(request.body);
     if (!parsed.success) return error(response, 400, 'INVALID_INPUT', '活动参数无效');
-    const input = parsed.data;
-    if (!managesClub(database, identityOf(response), input.clubId)) {
+    const identity = identityOf(response);
+    const club = database.prepare('SELECT id FROM TBL_CLUB WHERE admin_user_id = ?')
+      .get(identity.id) as { id: number } | undefined;
+    if (!club || !managesClub(database, identity, club.id)) {
       return error(response, 403, 'FORBIDDEN', '无权在本社团创建活动');
     }
+    const input = { ...parsed.data, clubId: club.id };
     const startMs = parseChinaDateTimeMs(input.registrationStart);
     const endMs = parseChinaDateTimeMs(input.registrationEnd);
     if (startMs === null || endMs === null || endMs <= startMs) {

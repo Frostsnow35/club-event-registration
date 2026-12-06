@@ -1,0 +1,32 @@
+{
+  "checkedAt": "2026-12-06T06:36:11.788Z",
+  "activityId": 5,
+  "results": [
+    {
+      "step": 1,
+      "name": "启动与登录页",
+      "detail": "API 与前端均可访问，登录页渲染正常"
+    },
+    {
+      "step": 2,
+      "name": "社团管理员登录",
+      "detail": "进入 /manage，管理视图渲染正常"
+    },
+    {
+      "step": 3,
+      "name": "发布 10 名额活动",
+      "detail": "活动 ID=5，状态 PUBLISHED"
+    },
+    {
+      "step": 4,
+      "name": "学生报名",
+      "detail": "前端展示：报名成功，已获得名额"
+    },
+    {
+      "step": 5,
+      "name": "审计日志",
+      "detail": "系统管理员可打开 /audit，表格渲染正常"
+    }
+  ],
+  "consoleErrors": []
+}

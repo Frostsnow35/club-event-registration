@@ -53,6 +53,8 @@
 
 端点权限矩阵见 `backend/src/auth/policy.ts`；未声明端点一律在鉴权层返回 404，不做“默认放行”。
 
+前端 `frontend/src/api.ts` 对建社团、活动增删改发布取消、审计查询与名单导出附带本地会话中的 JWT；登录视图调用 API-002，把后端 `SYS_ADMIN` 映射为前端路由使用的 `SYSTEM_ADMIN`。学生报名端点在开发环境仍使用 `VITE_DEV_USER_ID` 对应的 `Bearer user-<id>`。
+
 ## 3. 接口清单
 
 | 编号 | 方法 | 路径 | 角色 | 说明 |
